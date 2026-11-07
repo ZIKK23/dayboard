@@ -74,7 +74,7 @@ Status: **Terverifikasi** (sumber resmi atau data asli), **Perlu dicek** (belum 
 | Field export iCal Moodle | **Terverifikasi dari data asli** (`calendar.ics` di `lms-reminder`, Moodle 4.5 `2024100712.01`) | Field: `UID` (`<eventid>@lms.telkomuniversity.ac.id`), `SUMMARY`, `DESCRIPTION`, `CLASS`, `LAST-MODIFIED`, `DTSTAMP`, `DTSTART` = `DTEND`, `CATEGORIES`. **Tidak ada URL dan cmid.** Angka di UID adalah id event kalender, bukan cmid. `DTSTAMP` berubah tiap request. |
 | Moodle WS `core_calendar_get_action_events_by_timesort` | **Terverifikasi (P0.1)** | WS + mobile service aktif, 454 fungsi diizinkan. Token didapat via `launch.php`. Response berisi `url` (`/mod/assign/view.php?id=<cmid>`) dan `course.fullname`. Tugas yang sudah dikumpulkan tidak ikut. `instance` berisi cmid, jadi untuk `mod_assign_get_submission_status` petakan dulu ke assignid via `mod_assign_get_assignments`. Masa berlaku token: **perlu dicek**. |
 | Rentang export iCal Moodle | **Terverifikasi (P0.1)** | Tugas due 8 Jan 2027 ada di WS tapi tidak ada di iCal, jadi export cuma mencakup ±60 hari ke depan. |
-| Secret iCal Google Calendar | Sebagian | Fiturnya masih ada. Delay 6–24 jam yang sering dibahas di forum adalah delay Google **sebagai subscriber** feed lain, bukan saat feed kita di-fetch langsung. Kesegaran feed + penanganan `RECURRENCE-ID`: **perlu dicek** (P0.2). |
+| Secret iCal Google Calendar | **Terverifikasi (P0.2)** | Fetch langsung dari laptop OK (±100 KB, 115 event, 15 RRULE, 8 EXDATE, 1 RECURRENCE-ID, TZ Asia/Jakarta). Event baru muncul di feed ±19 detik setelah dibuat. Agenda ke depan sepenuhnya dari expand RRULE. Detail: `docs/spikes/ical.md`. |
 | OAuth app status "Testing": refresh token expired 7 hari | Terverifikasi | Solusinya ubah consent screen ke "In production" (unverified, ada warning screen, maks 100 user), lalu buat credential/consent ulang. Scope calendar termasuk sensitive, efeknya di app unverified: **perlu dicek** saat Phase 4. |
 | Cloudflare Workers free plan | Terverifikasi | CPU 10ms per invocation (termasuk cron), 5 Cron Trigger per akun, 100k request/hari. IP Workers tetap IP cloud, jadi fetch LMS tetap harus dari laptop. |
 | Supabase Edge Functions + pg_cron | Terverifikasi (tidak dipakai) | Bisa, tapi project free di-pause setelah ±7 hari tidak aktif dan maksimal 2 project aktif. Dibatalkan oleh D4. |
@@ -566,7 +566,7 @@ Hasil tiap task dicatat di `docs/spikes/<task>.md`. **Jangan tulis secret, token
   - Dengan curl dari laptop, tes `core_webservice_get_site_info`, `core_calendar_get_action_events_by_timesort`, `core_enrol_get_users_courses`, dan `mod_assign_get_submission_status`.
   - *AC:* `docs/spikes/moodle-ws.md` berisi jalur token mana yang berhasil, ya/tidak per fungsi, daftar field response yang relevan (sudah diredaksi), masa berlaku token kalau diketahui, dan **keputusan sumber deadline untuk Phase 1** (WS atau iCal). Decision Log D2 di-update.
 
-- [ ] **P0.2 Validasi feed iCal Google & Moodle**
+- [x] **P0.2 Validasi feed iCal Google & Moodle**: selesai 2026-11-08. Lihat `docs/spikes/ical.md`. Fixture sintetis dipindah ke P0.3 (setelah `apps/desktop` ada).
   - Ambil secret iCal Google Calendar, fetch dengan curl dari laptop. Catat jumlah event, ukuran file, dan apakah ada `RRULE`/`EXDATE`/`RECURRENCE-ID`/`VTIMEZONE`.
   - Ubah satu event, lalu ukur berapa lama perubahannya muncul di feed.
   - Cek parameter `preset_what`/`preset_time` di URL iCal Moodle (rentang waktu export).
@@ -743,7 +743,7 @@ Semua Open Questions v0.1 sudah diputuskan (lihat Decision Log):
 
 Yang masih **perlu dicek** (semuanya punya task Phase 0):
 - Masa berlaku token Moodle WS, dan apakah token bisa diambil ulang dari dalam app (window Tauri yang menangkap redirect `moodlemobile://`) (P0.4/P1.3).
-- Kesegaran feed iCal Google saat di-fetch langsung dan penanganan RECURRENCE-ID (P0.2).
-- `openPath(path, "winword")` di Windows, path Google Drive for Desktop (P0.3).
+- `openPath` .docx membuka Word desktop. Asosiasi `.docx` di laptop sudah ke `WINWORD.EXE`, jadi parameter `with` nggak dibutuhkan. Dikonfirmasi di P0.3.
+- Google Drive for Desktop **tidak terpasang**, jadi folder bimbingan disimpan sebagai pinned path `url`.
 - Fetch LMS dari reqwest lolos Cloudflare, dan akurasi alarm Rust saat window di-minimize (P0.4).
 - Autostart di Windows (P1.11, opsional).
