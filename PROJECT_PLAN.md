@@ -28,7 +28,7 @@
 | # | Keputusan | Alasan |
 |---|---|---|
 | D1 | **Tauri v2**, dengan spike gate di Phase 0 (P0.3–P0.4). Kalau spike nggak beres dalam ±2 sesi, pindah ke **Electron** dan catat di sini. | Ringan dan plugin resmi mencukupi (opener, notification, sql, dialog, autostart). Kode Rust dibatasi ke 4 file kecil (`lib.rs`, `timer.rs`, `secrets.rs`, `fetch.rs`). Electron jadi jaring pengaman, bukan default. |
-| D2 | **Moodle: probe Web Service (WS) dulu** di P0.1. Kalau jalan, WS jadi sumber utama deadline dan iCal jadi fallback. Kalau gagal, pakai iCal + link ke calendar day view. | iCal kampus terbukti **tanpa URL/cmid** (lihat 0.3). WS memberi URL activity, nama matkul lengkap, dan mungkin status submission. Login LMS lewat tombol "Connect with Office365" (OAuth2), jadi `login/token.php` + password kemungkinan besar gagal. Jalur token yang dicoba: halaman Security keys dan alur SSO app mobile (`admin/tool/mobile/launch.php`). |
+| D2 | **Moodle: Web Service (WS) jadi sumber utama deadline, iCal jadi fallback.** *(Dikonfirmasi P0.1, 2026-11-08.)* Token diambil lewat alur SSO app mobile (`admin/tool/mobile/launch.php`). | P0.1 membuktikan WS aktif, dan token bisa didapat untuk akun Office365 tanpa password. WS memberi URL activity (cmid), nama matkul lengkap, dan status submission. iCal **kehilangan** tugas di luar ±60 hari ke depan dan tidak punya URL. Detail: `docs/spikes/moodle-ws.md`. |
 | D3 | **Google Calendar lewat secret iCal (read-only).** Agenda hari ini/7 hari masuk **Phase 1**, timeline mingguan + slot kosong di Phase 3, OAuth (write) di Phase 4. | Today view tanpa jadwal nggak memenuhi tujuan "satu layar". Write ke kalender belum dibutuhkan. |
 | D4 | **Bot: Cloudflare Workers + D1 + 1 Cron Trigger (tiap 15 menit).** | User nggak mau Supabase. D1 itu SQLite, jadi dialeknya sama dengan DB lokal. Gratis dan cuma 1 platform. Free plan cuma dapat CPU 10ms per invocation, jadi **bot nggak parsing iCal**: desktop yang push agenda yang sudah di-expand. |
 | D5 | **Monorepo baru `dayboard`** (pnpm workspace): `apps/desktop`, `apps/bot`, `packages/shared`. `lms-reminder` **tidak di-merge**. | `lms-reminder` itu Python, history-nya penuh commit otomatis, dan masih jalan. Logikanya di-port ke TS. Repo lama dipensiunkan setelah bot baru setara fiturnya (section 6.4). |
@@ -72,7 +72,8 @@ Status: **Terverifikasi** (sumber resmi atau data asli), **Perlu dicek** (belum 
 | Secure storage | Terverifikasi | Stronghold masih ada di v2, tapi butuh password/derivasi key, jadi ribet untuk kasus ini. Dipilih crate `keyring` → Windows Credential Manager (D7). |
 | `backgroundThrottling` di Windows/WebView2 | Perlu dicek | Docs Tauri bertentangan. Changelog 2.3.0 menyebut WebKit saja. Nggak diandalkan (D9). |
 | Field export iCal Moodle | **Terverifikasi dari data asli** (`calendar.ics` di `lms-reminder`, Moodle 4.5 `2024100712.01`) | Field: `UID` (`<eventid>@lms.telkomuniversity.ac.id`), `SUMMARY`, `DESCRIPTION`, `CLASS`, `LAST-MODIFIED`, `DTSTAMP`, `DTSTART` = `DTEND`, `CATEGORIES`. **Tidak ada URL dan cmid.** Angka di UID adalah id event kalender, bukan cmid. `DTSTAMP` berubah tiap request. |
-| Moodle WS `core_calendar_get_action_events_by_timesort` | Sebagian | Fungsi ada di service `moodle_mobile_app` (Moodle ≥ 3.3). Field `url`/`instance` di response, apakah kampus mengizinkan, dan cara dapat token untuk akun Office365: **perlu dicek** (P0.1). |
+| Moodle WS `core_calendar_get_action_events_by_timesort` | **Terverifikasi (P0.1)** | WS + mobile service aktif, 454 fungsi diizinkan. Token didapat via `launch.php`. Response berisi `url` (`/mod/assign/view.php?id=<cmid>`) dan `course.fullname`. Tugas yang sudah dikumpulkan tidak ikut. `instance` berisi cmid, jadi untuk `mod_assign_get_submission_status` petakan dulu ke assignid via `mod_assign_get_assignments`. Masa berlaku token: **perlu dicek**. |
+| Rentang export iCal Moodle | **Terverifikasi (P0.1)** | Tugas due 8 Jan 2027 ada di WS tapi tidak ada di iCal, jadi export cuma mencakup ±60 hari ke depan. |
 | Secret iCal Google Calendar | Sebagian | Fiturnya masih ada. Delay 6–24 jam yang sering dibahas di forum adalah delay Google **sebagai subscriber** feed lain, bukan saat feed kita di-fetch langsung. Kesegaran feed + penanganan `RECURRENCE-ID`: **perlu dicek** (P0.2). |
 | OAuth app status "Testing": refresh token expired 7 hari | Terverifikasi | Solusinya ubah consent screen ke "In production" (unverified, ada warning screen, maks 100 user), lalu buat credential/consent ulang. Scope calendar termasuk sensitive, efeknya di app unverified: **perlu dicek** saat Phase 4. |
 | Cloudflare Workers free plan | Terverifikasi | CPU 10ms per invocation (termasuk cron), 5 Cron Trigger per akun, 100k request/hari. IP Workers tetap IP cloud, jadi fetch LMS tetap harus dari laptop. |
@@ -557,7 +558,7 @@ Hasil tiap task dicatat di `docs/spikes/<task>.md`. **Jangan tulis secret, token
   - `git init` folder `dayboard`, skeleton pnpm workspace (`apps/`, `packages/shared`), `.gitignore`, `CLAUDE.md`, `README.md` singkat, repo GitHub private `dayboard`.
   - *AC:* `pnpm i` sukses di root. `.gitignore` mencakup `.env*`, `.dev.vars`, `*.db`, `target/`, `node_modules/`, `dist/`. `git log` bersih tanpa atribusi Claude/Anthropic.
 
-- [ ] **P0.1 Probe Moodle Web Service**
+- [x] **P0.1 Probe Moodle Web Service**: selesai 2026-11-08. WS lolos dan jadi sumber utama (D2). Lihat `docs/spikes/moodle-ws.md`.
   - Coba dapat token `moodle_mobile_app` secara berurutan:
     1. Preferences → Security keys (`/user/managetoken.php`).
     2. Alur SSO app mobile (`/admin/tool/mobile/launch.php?service=moodle_mobile_app&passport=<acak>&urlscheme=moodlemobile`), lalu decode base64 dari redirect `moodlemobile://token=…`.
@@ -625,7 +626,11 @@ Hasil tiap task dicatat di `docs/spikes/<task>.md`. **Jangan tulis secret, token
   - `fetch.rs`: `fetch_source(source)` membaca secret dari keyring dan mengembalikan body. Error dikembalikan tanpa URL.
   - `lib/sources/lmsIcal.ts` (port `reminder.py`): parse dengan `ical.js`, strip `" is due"`, normalisasi waktu ke UTC, ambil `CATEGORIES` jadi `course_code`, auto-insert ke `courses` kalau belum ada.
   - Upsert ke `lms_deadlines`: event baru mengisi `first_seen_at`, due berubah mengisi `previous_due_at`, event yang hilang dari feed mengisi `removed_at`.
-  - Kalau P0.1 lolos: `lib/sources/moodleWs.ts` mengisi `url`, nama matkul, dan `submitted`, dengan iCal sebagai fallback.
+  - **Sumber utama (D2):** `lib/sources/moodleWs.ts`.
+    - `core_calendar_get_action_events_by_timesort` (`timesortfrom` = sekarang − 14 hari) → `source_uid = "ws:<event id>"`, `url`, `course_code` = shortname, nama matkul dari `course.fullname` ke tabel `courses`.
+    - Deadline yang sebelumnya terlihat lalu hilang sebelum due → cek `mod_assign_get_submission_status` (peta cmid → assignid dari `mod_assign_get_assignments`, di-cache per course). Kalau `submitted`, isi `submitted = 1`. Kalau nggak, isi `removed_at`.
+    - Error `invalidtoken` → tampilkan banner "Token LMS kedaluwarsa" + panduan ambil token ulang, dan pakai iCal sebagai fallback sementara.
+  - iCal tetap ditulis sebagai fallback (parser di atas). Event iCal dicocokkan dengan WS lewat judul + due supaya nggak dobel.
   - Jadwal fetch: saat startup, saat resume dari sleep, tiap 60 menit, dan tombol refresh. Setiap percobaan dicatat di `fetch_log`.
   - *AC:* data asli tampil. Test Vitest dengan fixture `.ics` untuk event baru, due berubah, event hilang, dan strip judul. Saat offline, data terakhir tetap tampil dengan "update terakhir" dan error di `fetch_log` tanpa URL.
 
@@ -737,8 +742,8 @@ Semua Open Questions v0.1 sudah diputuskan (lihat Decision Log):
 | 7. Data di cloud | D6 + section 7.2 |
 
 Yang masih **perlu dicek** (semuanya punya task Phase 0):
-- Jalur token Moodle WS untuk akun Office365, fungsi yang diizinkan, dan field `url` (P0.1).
-- Kesegaran feed iCal Google saat di-fetch langsung, penanganan RECURRENCE-ID, dan rentang export iCal Moodle (P0.2).
+- Masa berlaku token Moodle WS, dan apakah token bisa diambil ulang dari dalam app (window Tauri yang menangkap redirect `moodlemobile://`) (P0.4/P1.3).
+- Kesegaran feed iCal Google saat di-fetch langsung dan penanganan RECURRENCE-ID (P0.2).
 - `openPath(path, "winword")` di Windows, path Google Drive for Desktop (P0.3).
 - Fetch LMS dari reqwest lolos Cloudflare, dan akurasi alarm Rust saat window di-minimize (P0.4).
 - Autostart di Windows (P1.11, opsional).
