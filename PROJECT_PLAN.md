@@ -1,0 +1,744 @@
+# Dayboard — Project Plan (v0.2)
+
+> **Dayboard** (day + dashboard): papan kendali harian untuk belajar dan kerja. Repo: `dayboard`.
+> Status: **PLANNING FINAL — siap masuk Phase 0.** Belum ada kode.
+> Sumber kebenaran untuk keputusan teknis: **section 0 (Decision Log)**. Kalau ada bagian lain yang bertentangan, Decision Log yang menang.
+
+---
+
+## Changelog
+
+**v0.2 (2026-11-08)**
+- Review kritis v0.1 (section 0.2), verifikasi klaim teknis (section 0.3), dan review repo `lms-reminder` (section 0.4).
+- Open Questions v0.1 sudah diputuskan semua. Lihat Decision Log.
+- **Supabase dihapus.** Bot dan cloud DB pindah ke Cloudflare Workers + D1.
+- **Sync dua arah (outbox + LWW) diganti** snapshot push + inbox commands.
+- Agenda Google Calendar (list hari ini/7 hari) dipindah dari Phase 3 ke Phase 1.
+- Moodle: probe Web Service dulu, iCal jadi fallback.
+- Tambahan: struktur repo, data model final, migrations plan, breakdown Phase 0 dan Phase 1 per sesi dengan acceptance criteria.
+
+**v0.1**: draft awal.
+
+---
+
+## 0. Decision Log
+
+### 0.1 Keputusan final
+
+| # | Keputusan | Alasan |
+|---|---|---|
+| D1 | **Tauri v2**, dengan spike gate di Phase 0 (P0.3–P0.4). Kalau spike nggak beres dalam ±2 sesi, pindah ke **Electron** dan catat di sini. | Ringan dan plugin resmi mencukupi (opener, notification, sql, dialog, autostart). Kode Rust dibatasi ke 4 file kecil (`lib.rs`, `timer.rs`, `secrets.rs`, `fetch.rs`). Electron jadi jaring pengaman, bukan default. |
+| D2 | **Moodle: probe Web Service (WS) dulu** di P0.1. Kalau jalan, WS jadi sumber utama deadline dan iCal jadi fallback. Kalau gagal, pakai iCal + link ke calendar day view. | iCal kampus terbukti **tanpa URL/cmid** (lihat 0.3). WS memberi URL activity, nama matkul lengkap, dan mungkin status submission. Login LMS lewat tombol "Connect with Office365" (OAuth2), jadi `login/token.php` + password kemungkinan besar gagal. Jalur token yang dicoba: halaman Security keys dan alur SSO app mobile (`admin/tool/mobile/launch.php`). |
+| D3 | **Google Calendar lewat secret iCal (read-only).** Agenda hari ini/7 hari masuk **Phase 1**, timeline mingguan + slot kosong di Phase 3, OAuth (write) di Phase 4. | Today view tanpa jadwal nggak memenuhi tujuan "satu layar". Write ke kalender belum dibutuhkan. |
+| D4 | **Bot: Cloudflare Workers + D1 + 1 Cron Trigger (tiap 15 menit).** | User nggak mau Supabase. D1 itu SQLite, jadi dialeknya sama dengan DB lokal. Gratis dan cuma 1 platform. Free plan cuma dapat CPU 10ms per invocation, jadi **bot nggak parsing iCal**: desktop yang push agenda yang sudah di-expand. |
+| D5 | **Monorepo baru `dayboard`** (pnpm workspace): `apps/desktop`, `apps/bot`, `packages/shared`. `lms-reminder` **tidak di-merge**. | `lms-reminder` itu Python, history-nya penuh commit otomatis, dan masih jalan. Logikanya di-port ke TS. Repo lama dipensiunkan setelah bot baru setara fiturnya (section 6.4). |
+| D6 | **Sync = snapshot push + inbox commands.** Desktop adalah satu-satunya penulis data asli. | Untuk 1 user, sync dua arah dengan LWW itu overkill dan paling rawan bug (lihat 0.2). Dengan satu penulis, nggak ada konflik yang perlu diresolve. Detail di section 7.2. |
+| D7 | **Secret disimpan di Windows Credential Manager** (crate Rust `keyring`, command `secret_set`/`secret_get`). Fetch ke sumber eksternal (iCal LMS, iCal Google, Moodle WS) dilakukan di Rust. | Token Moodle WS = akses penuh ke akun LMS, jadi nggak boleh di file plaintext. Fetch dari Rust juga menghindari CORS di WebView dan secret nggak perlu lewat JS. |
+| D8 | **Sesi break tidak dicatat** di `focus_sessions` (break cuma state timer). Subtask, `est_sessions`, status `doing`, dan deteksi baru/berubah di desktop **tetap ada**. | Stats cuma butuh data fokus. Kolom subtask/est_sessions sudah ada di schema sejak awal, tapi UI-nya baru di Phase 3. |
+| D9 | **Laptop sleep / app tertutup di tengah sesi:** heartbeat `last_tick_at` tiap 15 detik. Gap > 2 menit memunculkan dialog *"Sesi terputus N menit"* dengan pilihan [Hitung] / [Potong di HH:MM] / [Lanjutkan sisa]. Kalau diabaikan, default-nya **Potong**. Alarm akhir sesi + notifikasi dijalankan di Rust. | Data tetap jujur, tapi user yang memutuskan. Timer JS di WebView2 bisa di-throttle saat window di-minimize, dan dukungan `backgroundThrottling` di Windows belum jelas. |
+| D10 | **UI: Vite + React + TS (strict) + Tailwind + shadcn/ui**, tanpa router library (navigasi berbasis state). **Test: Vitest** untuk logika murni. SQL polos dengan helper typed, tanpa ORM. | Familiar untuk user dan minim dependency. |
+| D11 | **Label sesi fokus opsional.** Satu sesi boleh terhubung ke task, deadline, project, atau label bebas, atau tanpa apa pun. | v0.1 kontradiktif ("wajib terhubung" vs "boleh tanpa label"). |
+| D12 | **Waktu disimpan sebagai TEXT ISO-8601 UTC**, ditampilkan dalam Asia/Jakarta. | Satu aturan, nggak ada bug timezone di query. |
+
+### 0.2 Review kritis v0.1 (yang diubah dan kenapa)
+
+1. **Sync dua arah overkill.** Outbox + last-write-wins + soft delete di semua tabel adalah bagian paling rawan bug di v0.1. Contoh kasus: `/done` task X dari HP saat laptop offline, lalu judul X diedit di laptop. Saat laptop push, baris dari laptop menang karena `updated_at`-nya lebih baru, sehingga status done hilang diam-diam. LWW juga bergantung pada jam laptop yang akurat. → D6.
+2. **Inkonsistensi phasing.** Today view (Phase 1) menampilkan jadwal, tapi integrasi Calendar baru ada di Phase 3. → D3.
+3. **Kontradiksi label sesi.** "Wajib terhubung" vs "boleh tanpa label". → D11.
+4. **CORS tidak dibahas.** Fetch iCal Moodle/Google dari WebView akan diblok browser karena server-nya nggak mengirim header CORS. Fetch harus di sisi Rust. → D7.
+5. **Notifikasi Windows.** Di dev mode notifikasi tampil sebagai "PowerShell". Identitas app baru muncul setelah di-install. Acceptance test notifikasi harus pakai build yang terinstall.
+6. **Throttling timer.** Plan v0.1 sudah benar soal timestamp, tapi belum membahas bahwa notifikasi akhir sesi bisa telat kalau dipicu dari JS di window yang di-minimize. → D9.
+7. **Isi iCal Moodle berbeda dari asumsi.** `CATEGORIES` berisi kode kelas (mis. `BZK4AAC4-BS1SI-47-REG-02`), bukan nama matkul, jadi butuh tabel alias `courses`. `SUMMARY` selalu diakhiri `" is due"` (di-strip). Deadline biasanya `16:59Z` = 23:59 WIB. Nggak ada URL.
+8. **Yang belum ada di v0.1:**
+   - Backup SQLite (data fokus berbulan-bulan cuma ada di satu file).
+   - Log fetch + indikator "update terakhir" di UI.
+   - Rencana transisi dan pensiun `lms-reminder`.
+   - Keamanan token Moodle WS.
+   - Rentang waktu export iCal Moodle (parameter `preset_time` di URL, *perlu dicek*).
+   - Aturan timezone. → D12.
+9. **Supabase (RLS + auth user di desktop) dihapus.** Untuk 1 user, desktop cukup memanggil Worker dengan device token.
+10. **Fitur yang dipertahankan walau berat:** subtask dan `est_sessions` tetap di schema, tapi UI-nya di Phase 3 supaya MVP tetap kecil.
+
+### 0.3 Verifikasi klaim teknis
+
+Status: **Terverifikasi** (sumber resmi atau data asli), **Perlu dicek** (belum pasti, ada task Phase 0 untuk memastikannya).
+
+| Klaim | Status | Catatan |
+|---|---|---|
+| Tauri opener `openPath(path)` membuka file dengan app default (Word desktop untuk `.docx`) | Terverifikasi | Butuh permission `opener:allow-open-path` + scope path di `capabilities`. Default permission set **tidak** mencakup `openPath`. Parameter `with` di Windows = nama program. Apakah `winword` jalan: **perlu dicek** (P0.3). |
+| Tauri notification di Windows | Terverifikasi | Hanya tampil sebagai app untuk build yang terinstall. Di dev tampil nama dan ikon PowerShell. Notifikasi terjadwal dari plugin di desktop: **perlu dicek**, jadi alarm dibuat sendiri di Rust (D9). |
+| tauri-plugin-sql + migrations | Terverifikasi | Migration didefinisikan di Rust (`Migration { version, description, sql, kind }`) lewat `add_migrations`, lalu dijalankan saat `Database.load()` atau preload. Butuh Rust ≥ 1.77.2 (repo GitHub menyebut ≥ 1.80; pakai stable terbaru). |
+| tauri-plugin-autostart di Windows | Perlu dicek | Plugin resmi mendukung Windows. Dites di P1.11 (opsional). |
+| Secure storage | Terverifikasi | Stronghold masih ada di v2, tapi butuh password/derivasi key, jadi ribet untuk kasus ini. Dipilih crate `keyring` → Windows Credential Manager (D7). |
+| `backgroundThrottling` di Windows/WebView2 | Perlu dicek | Docs Tauri bertentangan. Changelog 2.3.0 menyebut WebKit saja. Nggak diandalkan (D9). |
+| Field export iCal Moodle | **Terverifikasi dari data asli** (`calendar.ics` di `lms-reminder`, Moodle 4.5 `2024100712.01`) | Field: `UID` (`<eventid>@lms.telkomuniversity.ac.id`), `SUMMARY`, `DESCRIPTION`, `CLASS`, `LAST-MODIFIED`, `DTSTAMP`, `DTSTART` = `DTEND`, `CATEGORIES`. **Tidak ada URL dan cmid.** Angka di UID adalah id event kalender, bukan cmid. `DTSTAMP` berubah tiap request. |
+| Moodle WS `core_calendar_get_action_events_by_timesort` | Sebagian | Fungsi ada di service `moodle_mobile_app` (Moodle ≥ 3.3). Field `url`/`instance` di response, apakah kampus mengizinkan, dan cara dapat token untuk akun Office365: **perlu dicek** (P0.1). |
+| Secret iCal Google Calendar | Sebagian | Fiturnya masih ada. Delay 6–24 jam yang sering dibahas di forum adalah delay Google **sebagai subscriber** feed lain, bukan saat feed kita di-fetch langsung. Kesegaran feed + penanganan `RECURRENCE-ID`: **perlu dicek** (P0.2). |
+| OAuth app status "Testing": refresh token expired 7 hari | Terverifikasi | Solusinya ubah consent screen ke "In production" (unverified, ada warning screen, maks 100 user), lalu buat credential/consent ulang. Scope calendar termasuk sensitive, efeknya di app unverified: **perlu dicek** saat Phase 4. |
+| Cloudflare Workers free plan | Terverifikasi | CPU 10ms per invocation (termasuk cron), 5 Cron Trigger per akun, 100k request/hari. IP Workers tetap IP cloud, jadi fetch LMS tetap harus dari laptop. |
+| Supabase Edge Functions + pg_cron | Terverifikasi (tidak dipakai) | Bisa, tapi project free di-pause setelah ±7 hari tidak aktif dan maksimal 2 project aktif. Dibatalkan oleh D4. |
+
+### 0.4 Review repo `lms-reminder`
+
+Lokasi: `D:\Portofolio Project\Reminder LMS` (remote `ZIKK23/lms-reminder`, private). Isinya:
+- `fetch_calendar.py`: jalan di laptop via Task Scheduler. Download iCal, lalu commit + push `calendar.ics` dan `heartbeat.json`.
+- `reminder.py`: dijalankan GitHub Actions tiap jam. Baca `calendar.ics`, kirim ke Telegram, dan simpan `state.json` lewat commit.
+
+**Dipakai ulang (logikanya di-port ke TypeScript, `packages/shared`):**
+- Threshold reminder `7 hari / 3 hari / 1 hari / 6 jam / 1 jam`. Yang dikirim cuma threshold **terkecil** yang sudah terlewati, sekali saja. Semua threshold yang lebih besar ikut ditandai terkirim. Kalau due berubah, catatan terkirim di-reset.
+- Deteksi **tugas baru** dan **deadline berubah**, dengan suppress pada first run (cukup kirim "Bot aktif. N deadline dipantau").
+- Deadline yang sudah lewat berhenti dipantau.
+- `check_stale`: kalau data belum diperbarui > 3 hari, kirim peringatan maksimal 1x per 24 jam.
+- Perbandingan feed yang mengabaikan baris `DTSTAMP`.
+- `to_utc`: event bertipe DATE dianggap WIB, datetime tanpa timezone dianggap UTC.
+- Parsing `CATEGORIES` (bisa list atau tunggal).
+- Header `User-Agent: Mozilla/5.0` saat fetch.
+- Log error **tanpa** mencetak URL (cuma tipe error + status code).
+- Format pesan: escape HTML, `parse_mode: "HTML"`, `disable_web_page_preview: true`.
+
+**Dibuang:** git sebagai database (`state.json`/`heartbeat.json` di-commit tiap jam), Task Scheduler, dan GitHub Actions cron.
+
+**Pelajaran dari data asli:** `fetch.log` menunjukkan beberapa `URLError` saat laptop offline. Risiko data basi di cloud itu nyata, bukan teoretis, jadi indikator "update terakhir" dan peringatan basi wajib ada.
+
+**Rencana pensiun:** `lms-reminder` tetap jalan paralel sampai checklist kesetaraan (section 6.4) terpenuhi selama 7 hari berturut-turut. Setelah itu nonaktifkan task Task Scheduler dan workflow, lalu archive repo. Repo tetap private karena `calendar.ics` berisi deskripsi tugas.
+
+---
+
+## 1. Latar Belakang
+
+Gua mahasiswa Sistem Informasi semester akhir yang lagi ngerjain TA. Kerjaan gua tersebar di banyak tempat:
+
+- **Belajar/kerja** pakai metode 45 menit fokus / 15 menit istirahat, sekarang diatur manual pakai timer biasa.
+- **Deadline tugas** ada di LMS kampus (Moodle, Telkom University).
+- **Jadwal** (kuliah, bimbingan, dll) ada di Google Calendar.
+- **File TA dan jurnal** ada di folder OneDrive (ter-sync ke laptop).
+- **Dokumentasi bimbingan** (buat bukti bimbingan) ada di folder Google Drive.
+- Sudah ada **bot Telegram** (`lms-reminder`, repo private) yang ngirim reminder deadline LMS.
+
+**Masalah:** buat mulai kerja, gua harus buka banyak app dan nyari folder manual. Nggak ada satu tempat yang ngasih tau "sekarang harus ngerjain apa" sekaligus langsung bisa mulai sesi fokus.
+
+## 2. Tujuan
+
+**Dayboard**, satu app desktop ("command center") yang:
+
+1. Nunjukin dalam satu layar: jadwal hari ini, deadline terdekat, dan task prioritas.
+2. Punya focus timer 45/15 yang bisa ditautkan ke task/deadline dan nge-log tiap sesi.
+3. Ngasih akses satu klik ke folder/file TA (dibuka di **Microsoft Word desktop**, bukan Word web) dan folder dokumentasi bimbingan.
+4. Tetap bisa dipakai saat offline (local-first).
+5. Terhubung ke bot Telegram sebagai "remote" di HP: reminder, morning brief, dan quick capture task.
+
+## 3. Non-Goals (sengaja TIDAK dibuat)
+
+- Bukan app multi-user. Single user (gua sendiri).
+- Bukan app mobile. Akses dari HP cukup lewat bot Telegram.
+- Tidak mengedit file TA di dalam app. App cuma membuka file di Word desktop.
+- Tidak mengirim/submit tugas ke LMS dari app. App cuma kasih link ke LMS.
+- Tidak menggantikan Google Calendar. Integrasinya read-only.
+- Tidak ada sync dua arah. Desktop adalah pemilik data (D6).
+
+## 4. Pengguna & Lingkungan
+
+- **User:** 1 orang.
+- **OS:** Windows 11 (laptop pribadi).
+- **Sudah terpasang:** OneDrive desktop (sync), Microsoft Word desktop. Google Drive for Desktop: dicek di P0.3.
+- **LMS:** Moodle 4.5 di `lms.telkomuniversity.ac.id`, login via Office365. Dilindungi Cloudflare, sehingga request dari IP cloud kena 403.
+- **Skill dev:** TypeScript, React/Next.js. Belum pernah pakai Rust/Tauri.
+
+---
+
+## 5. Fitur per Modul
+
+### 5.1 Today (Home)
+- Agenda hari ini dari Google Calendar (D3).
+- Deadline LMS ≤ 7 hari dengan badge urgensi (overdue / hari ini / H-1 / H-3 / minggu ini).
+- Task prioritas hari ini.
+- Tombol **"Mulai fokus"** di setiap task/deadline.
+- Quick links dari pinned paths: Folder TA, File TA utama, Folder Jurnal, Folder Bimbingan.
+- Tombol **"Mulai sesi TA"**: membuka file TA utama dan langsung memulai timer dengan label TA.
+- Ringkasan total jam fokus hari ini.
+- Indikator "update terakhir" untuk data LMS dan kalender.
+
+### 5.2 Focus Timer (45/15)
+- Default 45 menit fokus, 15 menit istirahat. Bisa diatur di Settings.
+- Sesi bisa ditautkan ke task, deadline, project, atau label bebas. Semuanya opsional (D11).
+- State: `idle → focusing ⇄ paused → break → idle`.
+- Notifikasi native saat fokus atau istirahat selesai. Alarm-nya dijalankan di Rust (D9).
+- **Waktu dihitung dari timestamp** (`started_at`, `paused_at`, `paused_ms`). `setInterval` cuma untuk me-render UI, bukan sumber waktu.
+- Yang dicatat cuma sesi fokus. Break nggak disimpan (D8).
+- Edge cases:
+  - **Sleep/hibernate atau app ditutup:** heartbeat `last_tick_at` tiap 15 detik. Saat app hidup lagi dan gap > 2 menit, muncul dialog [Hitung] / [Potong di `last_tick_at`] / [Lanjutkan sisa], dengan default Potong (D9).
+  - **Dihentikan lebih awal:** tetap tercatat dengan durasi aktual, `end_reason = stopped`.
+- Opsional (Phase 4): mini mode / always-on-top.
+
+### 5.3 Deadline LMS
+- Sumber: Moodle WS kalau P0.1 berhasil. Kalau nggak, export iCal (URL berisi `authtoken`, **secret**).
+- List diurutkan dari yang terdekat, dikelompokkan per mata kuliah. Nama matkul diambil dari tabel alias `courses` (kode `CATEGORIES` → nama yang bisa diedit), atau dari WS kalau tersedia.
+- Judul: suffix `" is due"` di-strip.
+- **"Buka di LMS":** pakai URL activity dari WS kalau ada. Kalau nggak, buka calendar day view Moodle (`/calendar/view.php?view=day&time=<unix due>`) yang menampilkan event hari itu beserta link ke activity.
+- Tandai selesai secara manual. Kalau WS mengizinkan, status submission terdeteksi otomatis.
+- Badge **baru** (`first_seen_at` dan belum dilihat) dan **berubah** (`previous_due_at` terisi).
+- Fetch dijalankan dari laptop (Cloudflare): saat startup, saat resume dari sleep, tiap 60 menit, dan lewat tombol refresh.
+
+### 5.4 Calendar
+- Sumber: secret iCal Google Calendar (read-only).
+- **Phase 1:** agenda list hari ini dan 7 hari ke depan. RRULE, EXDATE, dan RECURRENCE-ID di-expand di desktop pakai `ical.js`, zona Asia/Jakarta.
+- **Phase 3:** timeline hari/minggu gabungan event + deadline LMS, plus slot kosong untuk sesi fokus.
+- **Phase 4:** OAuth (write) untuk auto-block slot fokus. Consent screen di-set "In production" supaya refresh token nggak expired tiap 7 hari.
+
+### 5.5 Tasks & Projects
+- Project (misalnya "TA", "Capstone", "PPL") berisi task.
+- Field task: judul, project, prioritas (1–3), due date (opsional), status `inbox | todo | doing | done`, nomor pendek `#num` (untuk `/done` di Telegram).
+- Subtask (`parent_id`) dan estimasi sesi (`est_sessions`) sudah ada di schema. UI-nya di Phase 3.
+- Deadline LMS bisa di-"promote" jadi task.
+- Task dari Telegram (`/add`) masuk ke Inbox.
+
+### 5.6 Workspace TA & Bimbingan (Quick Access)
+- Daftar "pinned paths" yang bisa dikonfigurasi (file, folder, atau URL):
+  - Folder TA (OneDrive lokal).
+  - File TA utama (`.docx`), dibuka di Word desktop lewat asosiasi default OS (`openPath`).
+  - Folder jurnal/referensi.
+  - Folder dokumentasi bimbingan: path lokal kalau Google Drive for Desktop terpasang, atau URL web kalau nggak.
+- Opsional (Phase 3): daftar file yang terakhir diubah di folder TA.
+
+### 5.7 Stats (Phase 3)
+- Jam fokus per hari, per minggu, per project/matkul.
+- Streak hari dengan minimal 1 sesi fokus.
+- Jumlah task selesai.
+
+### 5.8 Settings
+- Durasi fokus/istirahat.
+- Secret (URL iCal LMS, secret iCal Google, token Moodle WS, device token Worker), disimpan di Credential Manager (D7).
+- Pinned paths.
+- Alias nama mata kuliah.
+- Interval fetch.
+- URL Worker untuk sync (Phase 2).
+- Autostart saat login Windows (opsional).
+
+---
+
+## 6. Telegram Bot (Remote di HP)
+
+Bot baru di Cloudflare Workers (D4) menggantikan `lms-reminder`.
+
+### 6.1 Push (otomatis, dari cron tiap 15 menit)
+- **Morning brief** (06.30 WIB): agenda hari ini, deadline terdekat, task prioritas, dan "update terakhir".
+- **Reminder deadline LMS** dengan logika `lms-reminder` (threshold 7h/3h/1h/6j/1j).
+- **Tugas baru / deadline berubah**: dideteksi saat desktop push snapshot.
+- **Peringatan data basi**: snapshot belum diperbarui > 3 hari, maksimal 1x per 24 jam.
+- Phase 3: reminder event kalender (30 menit sebelumnya), recap malam/mingguan.
+- Phase 4: reminder upload bukti bimbingan setelah event "bimbingan".
+
+### 6.2 Command (interaktif, webhook)
+- Phase 2: `/today`, `/deadline`, `/add <judul>`.
+- Phase 3: `/jadwal`, `/done <#num>`.
+
+### 6.3 Prinsip
+- **Jangan cerewet.** Mulai dari morning brief, reminder deadline, dan `/add`.
+- Bot hanya merespons `TG_CHAT_ID` milik gua.
+- Request webhook diverifikasi lewat header `X-Telegram-Bot-Api-Secret-Token`.
+- Setiap pesan yang berisi data dari snapshot menyertakan "update terakhir: …".
+
+### 6.4 Checklist kesetaraan dengan `lms-reminder` (syarat pensiun)
+- [ ] Reminder 7 hari / 3 hari / 1 hari / 6 jam / 1 jam, masing-masing terkirim sekali.
+- [ ] Notifikasi tugas baru.
+- [ ] Notifikasi deadline berubah, dan catatan reminder di-reset.
+- [ ] Tidak spam saat first run.
+- [ ] Peringatan data basi (> 3 hari, maksimal 1x per 24 jam).
+- [ ] Format pesan setara (judul, matkul, waktu WIB).
+- [ ] Jalan 7 hari paralel tanpa selisih dengan bot lama.
+
+---
+
+## 7. Arsitektur
+
+```
+┌──────────────────────────── Laptop (Windows) ──────────────────────────────┐
+│  Dayboard Desktop (Tauri v2)                                               │
+│   ├─ UI: React + TS (Vite, Tailwind, shadcn/ui)                            │
+│   ├─ SQLite lokal (tauri-plugin-sql) ← SATU-SATUNYA sumber kebenaran       │
+│   ├─ Rust:                                                                 │
+│   │   ├─ fetch.rs   fetch iCal LMS / Moodle WS / iCal Google (IP laptop,   │
+│   │   │             lolos Cloudflare, tanpa CORS)                          │
+│   │   ├─ secrets.rs Windows Credential Manager (keyring)                   │
+│   │   └─ timer.rs   alarm akhir sesi + notifikasi native                   │
+│   ├─ opener: buka .docx di Word desktop, folder di Explorer                │
+│   └─ Sync client (Phase 2):                                                │
+│        1. GET /inbox → terapkan ke SQLite → POST /inbox/ack                │
+│        2. PUT /snapshot (data ringkas, replace utuh)                       │
+└────────────────────────────────────┬───────────────────────────────────────┘
+                                     │ HTTPS + Bearer DEVICE_TOKEN
+                                     ▼
+                ┌──────────────────────────────────────────┐
+                │ Cloudflare Worker "dayboard-bot"         │
+                │  ├─ PUT  /snapshot   (desktop)           │
+                │  ├─ GET  /inbox      (desktop)           │
+                │  ├─ POST /inbox/ack  (desktop)           │
+                │  ├─ POST /telegram   (webhook Telegram)  │
+                │  ├─ cron */15: brief, reminder, basi     │
+                │  └─ D1 (SQLite): snapshot, inbox, state  │
+                └──────────────────┬───────────────────────┘
+                                   ▼
+                            Telegram (HP)
+```
+
+### 7.1 Stack
+
+| Area | Pilihan | Catatan |
+|---|---|---|
+| Desktop shell | Tauri v2 | Gate di Phase 0. Fallback Electron (D1). |
+| Frontend | Vite + React + TS strict + Tailwind + shadcn/ui | Tanpa router library (D10). |
+| DB lokal | SQLite via `tauri-plugin-sql` | Migrations di Rust (section 9). |
+| Plugin Tauri | opener, notification, sql, dialog, autostart | Permission minimal di `capabilities/default.json`. |
+| Crate Rust | `keyring`, `reqwest`, `tokio` | Dibatasi ke 4 file. |
+| Parsing iCal | `ical.js` (di desktop) | RRULE, EXDATE, RECURRENCE-ID, VTIMEZONE. |
+| Bot | Cloudflare Workers (TS) + D1 + Wrangler | 1 Cron Trigger `*/15 * * * *`. |
+| Test | Vitest | Logika murni di `packages/shared` dan `apps/desktop/src/lib`. |
+| Package manager | pnpm workspace | |
+
+### 7.2 Strategi Sync: snapshot + inbox (D6)
+
+**Aturan utama: hanya desktop yang mengubah data asli.** Cloud cuma menyimpan dua hal.
+
+1. **Snapshot (salinan baca untuk bot).** Desktop mengirim `PUT /snapshot` setiap ada perubahan relevan (dengan debounce) dan minimal tiap 15 menit saat online. Isinya:
+   - `deadlines`: deadline yang belum lewat dan belum selesai (uid, judul, matkul, due).
+   - `tasks`: task yang belum selesai (`num`, judul, project, prioritas, due).
+   - `agenda`: event 7 hari ke depan yang sudah di-expand.
+   - `focus_today`: total menit fokus hari ini.
+
+   Datanya kecil (puluhan sampai ratusan baris), jadi dikirim utuh dan Worker **mengganti** salinannya. Kalau satu push gagal, push berikutnya otomatis membetulkan. Nggak ada outbox dan nggak ada `updated_at` per baris. Saat menerima snapshot `deadlines`, Worker membandingkan dengan versi sebelumnya untuk mendeteksi tugas baru dan deadline berubah.
+
+2. **Inbox commands (perintah dari bot).** Bot nggak mengedit data asli. `/add Revisi bab 3` disimpan sebagai `{id, type: "add", payload: {title}, created_at}`. Bot juga langsung menambahkan item itu ke salinan snapshot-nya supaya `/today` langsung konsisten, lalu membalas "Masuk inbox, tersinkron saat laptop online."
+
+   Urutan sync desktop selalu: **pull inbox → terapkan → ack → push snapshot.** Idempotensi dijaga tabel lokal `inbox_applied`, jadi command yang ke-pull dua kali nggak bikin data dobel.
+
+**Trade-off yang diterima:**
+- Task dari `/add` baru muncul di desktop setelah laptop online.
+- Bot hanya bisa melakukan perintah sederhana (`add`, `done`).
+- Data di cloud bisa basi kalau laptop lama mati. Ini ditangani dengan "update terakhir" dan peringatan basi.
+
+**Tidak pernah ke cloud:** path lokal, semua secret/URL iCal/token, deskripsi tugas LMS, catatan task, dan riwayat sesi fokus detail.
+
+---
+
+## 8. Data Model Final
+
+Aturan umum: id = `crypto.randomUUID()` (TEXT), waktu = TEXT ISO-8601 UTC (D12), boolean = INTEGER 0/1, foreign key aktif (`PRAGMA foreign_keys = ON`).
+
+### 8.1 SQLite lokal: `apps/desktop/src-tauri/migrations/0001_init.sql`
+
+```sql
+CREATE TABLE projects (
+  id          TEXT PRIMARY KEY,
+  name        TEXT NOT NULL,
+  color       TEXT,
+  archived    INTEGER NOT NULL DEFAULT 0,
+  created_at  TEXT NOT NULL,
+  updated_at  TEXT NOT NULL
+);
+
+CREATE TABLE courses (                       -- alias kode CATEGORIES / course WS
+  code              TEXT PRIMARY KEY,         -- mis. BZK4AAC4-BS1SI-47-REG-02
+  name              TEXT,                     -- nama tampilan (editable)
+  moodle_course_id  INTEGER,                  -- dari WS kalau ada
+  color             TEXT
+);
+
+CREATE TABLE lms_deadlines (
+  id               TEXT PRIMARY KEY,
+  source_uid       TEXT NOT NULL UNIQUE,      -- UID iCal atau "ws:<event id>"
+  course_code      TEXT REFERENCES courses(code),
+  title            TEXT NOT NULL,             -- tanpa suffix " is due"
+  description      TEXT,
+  due_at           TEXT NOT NULL,
+  previous_due_at  TEXT,                      -- terisi kalau due berubah → badge "berubah"
+  url              TEXT,                      -- URL activity (WS); NULL → day view
+  last_modified    TEXT,
+  first_seen_at    TEXT NOT NULL,
+  last_seen_at     TEXT NOT NULL,
+  removed_at       TEXT,                      -- hilang dari feed
+  seen_at          TEXT,                      -- sudah dilihat user → hilangkan badge "baru"
+  done_at          TEXT,                      -- ditandai selesai manual
+  submitted        INTEGER                    -- dari WS kalau tersedia
+);
+CREATE INDEX idx_lms_deadlines_due ON lms_deadlines(due_at);
+
+CREATE TABLE tasks (
+  id               TEXT PRIMARY KEY,
+  num              INTEGER NOT NULL UNIQUE,   -- nomor pendek #12 untuk Telegram
+  project_id       TEXT REFERENCES projects(id) ON DELETE SET NULL,
+  parent_id        TEXT REFERENCES tasks(id) ON DELETE CASCADE,
+  title            TEXT NOT NULL,
+  notes            TEXT,
+  priority         INTEGER NOT NULL DEFAULT 2 CHECK (priority BETWEEN 1 AND 3),
+  status           TEXT NOT NULL DEFAULT 'todo'
+                   CHECK (status IN ('inbox','todo','doing','done')),
+  due_at           TEXT,
+  est_sessions     INTEGER,
+  source           TEXT NOT NULL DEFAULT 'manual'
+                   CHECK (source IN ('manual','lms','telegram')),
+  lms_deadline_id  TEXT REFERENCES lms_deadlines(id) ON DELETE SET NULL,
+  completed_at     TEXT,
+  created_at       TEXT NOT NULL,
+  updated_at       TEXT NOT NULL
+);
+CREATE INDEX idx_tasks_status ON tasks(status);
+
+CREATE TABLE calendar_events (               -- cache hasil expand, diganti tiap fetch
+  id             TEXT PRIMARY KEY,
+  uid            TEXT NOT NULL,
+  recurrence_id  TEXT,
+  title          TEXT NOT NULL,
+  start_at       TEXT NOT NULL,
+  end_at         TEXT NOT NULL,
+  all_day        INTEGER NOT NULL DEFAULT 0,
+  location       TEXT,
+  fetched_at     TEXT NOT NULL
+);
+CREATE INDEX idx_calendar_events_start ON calendar_events(start_at);
+
+CREATE TABLE focus_sessions (                -- hanya sesi fokus (D8)
+  id               TEXT PRIMARY KEY,
+  task_id          TEXT REFERENCES tasks(id) ON DELETE SET NULL,
+  project_id       TEXT REFERENCES projects(id) ON DELETE SET NULL,
+  lms_deadline_id  TEXT REFERENCES lms_deadlines(id) ON DELETE SET NULL,
+  label            TEXT,
+  planned_minutes  INTEGER NOT NULL,
+  started_at       TEXT NOT NULL,
+  paused_at        TEXT,                      -- terisi saat sedang pause
+  paused_ms        INTEGER NOT NULL DEFAULT 0,
+  last_tick_at     TEXT NOT NULL,             -- heartbeat 15 detik (D9)
+  ended_at         TEXT,                      -- NULL = sesi aktif
+  end_reason       TEXT CHECK (end_reason IN
+                   ('completed','stopped','interrupted_cut','interrupted_counted'))
+);
+CREATE INDEX idx_focus_sessions_started ON focus_sessions(started_at);
+
+CREATE TABLE pinned_paths (
+  id          TEXT PRIMARY KEY,
+  label       TEXT NOT NULL,
+  kind        TEXT NOT NULL CHECK (kind IN ('file','folder','url')),
+  value       TEXT NOT NULL,
+  sort_order  INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE settings (                      -- NON-secret saja
+  key    TEXT PRIMARY KEY,
+  value  TEXT NOT NULL                        -- JSON
+);
+
+CREATE TABLE fetch_log (                     -- untuk "update terakhir", dipangkas ke 500 baris
+  id       INTEGER PRIMARY KEY AUTOINCREMENT,
+  source   TEXT NOT NULL CHECK (source IN ('lms_ical','lms_ws','gcal_ical','sync')),
+  ok       INTEGER NOT NULL,
+  at       TEXT NOT NULL,
+  message  TEXT                               -- tipe error + status code, TANPA URL
+);
+
+CREATE TABLE inbox_applied (                 -- idempotensi command dari bot (Phase 2)
+  command_id  TEXT PRIMARY KEY,
+  applied_at  TEXT NOT NULL
+);
+```
+
+Catatan:
+- `tasks.num` diisi dengan `COALESCE(MAX(num), 0) + 1` di dalam transaksi insert.
+- Durasi fokus aktual sebuah sesi = `ended_at − started_at − paused_ms`. Untuk `interrupted_cut`, `ended_at = last_tick_at`.
+- Secret **tidak pernah** ada di tabel mana pun.
+
+### 8.2 Cloudflare D1: `apps/bot/migrations/0001_init.sql`
+
+```sql
+CREATE TABLE snapshot (
+  kind       TEXT PRIMARY KEY CHECK (kind IN ('deadlines','tasks','agenda','focus_today')),
+  json       TEXT NOT NULL,
+  pushed_at  TEXT NOT NULL
+);
+
+CREATE TABLE reminder_sent (
+  deadline_uid  TEXT NOT NULL,
+  due_at        TEXT NOT NULL,                -- reset otomatis kalau due berubah
+  threshold     TEXT NOT NULL,                -- '7d','3d','1d','6h','1h'
+  sent_at       TEXT NOT NULL,
+  PRIMARY KEY (deadline_uid, due_at, threshold)
+);
+
+CREATE TABLE inbox_commands (
+  id          TEXT PRIMARY KEY,
+  type        TEXT NOT NULL CHECK (type IN ('add','done')),
+  payload     TEXT NOT NULL,                  -- JSON
+  created_at  TEXT NOT NULL,
+  acked_at    TEXT
+);
+
+CREATE TABLE meta (                          -- last_push_at, stale_warned_at, brief_sent_date
+  key    TEXT PRIMARY KEY,
+  value  TEXT NOT NULL
+);
+```
+
+Karena `due_at` ikut jadi bagian primary key `reminder_sent`, perubahan deadline otomatis "me-reset" reminder tanpa perlu menghapus baris lama. Itu sama dengan perilaku `lms-reminder`.
+
+## 9. Migrations Plan
+
+- **Forward-only.** File bernomor `NNNN_deskripsi.sql` (`0001_init.sql`, `0002_add_x.sql`, …). File yang sudah pernah ter-apply **tidak boleh diedit**. Perubahan selalu lewat file baru.
+- **Lokal (desktop):** setiap file di-`include_str!` di `src-tauri/src/lib.rs` sebagai `Migration { version, description, sql, kind: MigrationKind::Up }`, lalu didaftarkan via `tauri_plugin_sql::Builder::new().add_migrations("sqlite:dayboard.db", migrations)`. Migration jalan otomatis saat `Database.load("sqlite:dayboard.db")`. DB ada di folder AppData app.
+- **Cloud (D1):** `wrangler d1 migrations create dayboard <nama>` lalu `wrangler d1 migrations apply dayboard --local` (dev) dan `--remote` (prod).
+- **Perubahan skema** selalu meng-update section 8 di dokumen ini pada commit yang sama.
+- **Backup lokal:** sekali sehari saat app start, jalankan `VACUUM INTO '<folder backup>/dayboard-YYYY-MM-DD.db'` ke folder di OneDrive. Simpan 7 file terakhir. Folder backup dikonfigurasi di Settings.
+
+## 10. Struktur Repo
+
+```
+dayboard/
+├─ apps/
+│  ├─ desktop/
+│  │  ├─ src/
+│  │  │  ├─ features/
+│  │  │  │  ├─ today/  timer/  deadlines/  agenda/  tasks/  workspace/  settings/
+│  │  │  ├─ lib/
+│  │  │  │  ├─ db.ts         # koneksi + helper query typed
+│  │  │  │  ├─ time.ts       # UTC ↔ Asia/Jakarta, format
+│  │  │  │  ├─ secrets.ts    # wrapper invoke('secret_get'/'secret_set')
+│  │  │  │  └─ sources/      # lmsIcal.ts, moodleWs.ts, gcalIcal.ts (parser + upsert)
+│  │  │  ├─ App.tsx
+│  │  │  └─ main.tsx
+│  │  ├─ src-tauri/
+│  │  │  ├─ src/
+│  │  │  │  ├─ lib.rs        # register plugin, migrations, command
+│  │  │  │  ├─ timer.rs      # alarm akhir sesi + notifikasi
+│  │  │  │  ├─ secrets.rs    # keyring → Credential Manager
+│  │  │  │  └─ fetch.rs      # fetch_source (reqwest + User-Agent)
+│  │  │  ├─ migrations/      # 0001_init.sql, ...
+│  │  │  ├─ capabilities/default.json
+│  │  │  ├─ Cargo.toml
+│  │  │  └─ tauri.conf.json
+│  │  ├─ tests/fixtures/     # .ics sintetis / teredaksi
+│  │  └─ package.json
+│  └─ bot/                   # Phase 2
+│     ├─ src/
+│     │  ├─ index.ts         # router fetch + scheduled
+│     │  ├─ telegram.ts      # sendMessage, parsing command
+│     │  ├─ cron.ts          # brief, reminder, peringatan basi
+│     │  ├─ snapshot.ts      # PUT /snapshot + diff tugas baru/berubah
+│     │  └─ inbox.ts         # GET /inbox, POST /inbox/ack
+│     ├─ migrations/         # 0001_init.sql, ...
+│     ├─ wrangler.jsonc
+│     ├─ .dev.vars           # gitignored
+│     └─ package.json
+├─ packages/
+│  └─ shared/
+│     └─ src/
+│        ├─ types.ts         # tipe snapshot & command (kontrak desktop ⇄ bot)
+│        ├─ deadlines.ts     # urgensi, strip " is due", diff baru/berubah
+│        ├─ reminders.ts     # threshold 7d/3d/1d/6h/1h (port lms-reminder)
+│        └─ format.ts        # format pesan Telegram (HTML escape, WIB)
+├─ docs/
+│  ├─ spikes/                # hasil Phase 0 (tanpa secret)
+│  └─ dogfood.md             # catatan pemakaian minggu pertama
+├─ CLAUDE.md
+├─ PROJECT_PLAN.md
+├─ README.md
+├─ package.json              # script root: test, typecheck, lint
+├─ pnpm-workspace.yaml
+└─ .gitignore                # .env*, .dev.vars, *.db, target/, node_modules/, dist/
+```
+
+---
+
+## 11. Roadmap / Phasing
+
+Aturan: setiap task = kira-kira 1 sesi kerja. Task dianggap selesai kalau **semua acceptance criteria (AC)** terpenuhi dan `pnpm test` + `pnpm typecheck` lulus. Jangan mulai phase berikutnya sebelum phase sekarang selesai.
+
+### Phase 0: Validasi
+
+Hasil tiap task dicatat di `docs/spikes/<task>.md`. **Jangan tulis secret, token, atau URL ber-token di sana.**
+
+- [ ] **P0.0 Setup repo**
+  - `git init` folder `dayboard`, skeleton pnpm workspace (`apps/`, `packages/shared`), `.gitignore`, `CLAUDE.md`, `README.md` singkat, repo GitHub private `dayboard`.
+  - *AC:* `pnpm i` sukses di root. `.gitignore` mencakup `.env*`, `.dev.vars`, `*.db`, `target/`, `node_modules/`, `dist/`. `git log` bersih tanpa atribusi Claude/Anthropic.
+
+- [ ] **P0.1 Probe Moodle Web Service**
+  - Coba dapat token `moodle_mobile_app` secara berurutan:
+    1. Preferences → Security keys (`/user/managetoken.php`).
+    2. Alur SSO app mobile (`/admin/tool/mobile/launch.php?service=moodle_mobile_app&passport=<acak>&urlscheme=moodlemobile`), lalu decode base64 dari redirect `moodlemobile://token=…`.
+    3. `/login/token.php` (kemungkinan gagal untuk akun Office365).
+  - Dengan curl dari laptop, tes `core_webservice_get_site_info`, `core_calendar_get_action_events_by_timesort`, `core_enrol_get_users_courses`, dan `mod_assign_get_submission_status`.
+  - *AC:* `docs/spikes/moodle-ws.md` berisi jalur token mana yang berhasil, ya/tidak per fungsi, daftar field response yang relevan (sudah diredaksi), masa berlaku token kalau diketahui, dan **keputusan sumber deadline untuk Phase 1** (WS atau iCal). Decision Log D2 di-update.
+
+- [ ] **P0.2 Validasi feed iCal Google & Moodle**
+  - Ambil secret iCal Google Calendar, fetch dengan curl dari laptop. Catat jumlah event, ukuran file, dan apakah ada `RRULE`/`EXDATE`/`RECURRENCE-ID`/`VTIMEZONE`.
+  - Ubah satu event, lalu ukur berapa lama perubahannya muncul di feed.
+  - Cek parameter `preset_what`/`preset_time` di URL iCal Moodle (rentang waktu export).
+  - *AC:* `docs/spikes/ical.md` berisi temuan di atas. Fixture `.ics` sintetis (tanpa data pribadi) untuk kasus mingguan, all-day, dan occurrence yang dipindah sudah disiapkan untuk P1.8.
+
+- [ ] **P0.3 Spike Tauri A: toolchain, opener, notifikasi**
+  - Install rustup (stable) + Visual Studio Build Tools (workload "Desktop development with C++"). WebView2 sudah ada di Windows 11.
+  - Scaffold `apps/desktop` (create-tauri-app, template React + TS, pnpm).
+  - Satu tombol `openPath(<file TA .docx>)` dan satu tombol `openPath(<folder TA>)`.
+  - Satu tombol kirim notifikasi.
+  - `pnpm tauri build`, install hasilnya.
+  - Cek path lokal OneDrive folder TA dan apakah Google Drive for Desktop terpasang (catat path folder bimbingan atau URL web-nya).
+  - *AC:* `.docx` terbuka di **Word desktop**, folder terbuka di Explorer, dan notifikasi tampil dengan nama "Dayboard" dari app yang terinstall. Permission `opener` di `capabilities/default.json` di-scope ke folder yang perlu saja. Waktu compile pertama dan kendala dicatat di `docs/spikes/tauri.md`.
+
+- [ ] **P0.4 Spike Tauri B: SQLite, keyring, fetch Rust, alarm**
+  - `tauri-plugin-sql` + migration uji (create, insert, select).
+  - Crate `keyring`: command `secret_set`/`secret_get`, round-trip, dan entri terlihat di Credential Manager.
+  - Command `fetch_source` (reqwest, `User-Agent: Mozilla/5.0`, timeout 30 detik) yang mengambil iCal LMS dari laptop memakai URL dari keyring.
+  - Prototipe alarm di Rust (loop cek jam tiap 1 detik), dites dengan window di-minimize selama 2 menit.
+  - *AC:* data bertahan setelah restart app. Secret nggak muncul di log atau file mana pun. Fetch LMS mengembalikan `BEGIN:VCALENDAR` (lolos Cloudflare). Notifikasi alarm muncul ±5 detik dari target saat window di-minimize.
+  - **Gate D1:** kalau P0.3 + P0.4 nggak beres dalam ±2 sesi, putuskan pindah ke Electron dan update Decision Log.
+
+### Phase 1: MVP Desktop (offline-capable)
+
+- [ ] **P1.1 Schema & DB layer**
+  - `0001_init.sql` sesuai section 8.1, registrasi migration di `lib.rs`.
+  - `lib/db.ts`: koneksi singleton, `PRAGMA foreign_keys = ON`, dan helper query typed per tabel (SQL polos).
+  - `lib/time.ts`: `nowIso()`, konversi ke Asia/Jakarta, dan format tanggal Indonesia.
+  - *AC:* install bersih membuat `dayboard.db` di AppData dengan semua tabel. Restart nggak menjalankan ulang migration. Ada test Vitest untuk `time.ts`.
+
+- [ ] **P1.2 App shell**
+  - Tailwind + shadcn/ui. Layout dengan sidebar: Today, Timer, Deadlines, Tasks, Settings. Navigasi berbasis state, tanpa router.
+  - Komponen status kecil "update terakhir" (dibaca dari `fetch_log`).
+  - *AC:* semua halaman bisa dibuka, tanpa error di console, dan tampilan rapi di ukuran window 1280×800 dan 1024×700.
+
+- [ ] **P1.3 Settings & secrets**
+  - Form secret: URL iCal LMS, secret iCal Google, token Moodle WS (opsional). Disimpan via `secret_set`, dan UI cuma menampilkan status "tersimpan" / "belum".
+  - Form non-secret: durasi fokus/break, interval fetch, folder backup.
+  - CRUD pinned paths (file/folder lewat `tauri-plugin-dialog`, URL lewat input teks), urutan bisa diubah.
+  - Editor alias matkul (`courses`).
+  - *AC:* semua setting bertahan setelah restart. Secret ada di Credential Manager dan **tidak ada** di SQLite, localStorage, atau log. Pinned path bisa dibuka dari Settings.
+
+- [ ] **P1.4 Timer core (logika murni + test)**
+  - `features/timer/machine.ts`: state `idle | focusing | paused | break`, aksi `start(label?)`, `pause`, `resume`, `stop`, `tick(now)`, `finish`, `resolveInterruption(choice)`.
+  - Sisa waktu selalu dihitung dari timestamp, dan fungsi menerima `now` sebagai parameter supaya mudah dites.
+  - Deteksi interupsi: `now − last_tick_at > 2 menit`.
+  - *AC:* test Vitest untuk start→finish, pause/resume (`paused_ms` benar), stop lebih awal (durasi aktual), interupsi dengan tiga pilihan (cut/counted/lanjutkan sisa), transisi fokus→break→idle, dan break tidak menghasilkan record.
+
+- [ ] **P1.5 Timer runtime & UI**
+  - `timer.rs`: command `alarm_set(at, title, body)` / `alarm_cancel()`. Loop membandingkan jam sistem tiap 1 detik dan mengirim notifikasi saat target tercapai.
+  - Persistensi sesi ke `focus_sessions` + heartbeat `last_tick_at` tiap 15 detik.
+  - Saat app start/resume: cek sesi aktif, dan munculkan dialog interupsi kalau gap > 2 menit (default Potong).
+  - UI: hitung mundur besar, pilih label (task/deadline/project/bebas, opsional), tombol pause/stop, dan otomatis lanjut ke break.
+  - *AC (dites di build terinstall):* dengan durasi 1 menit dan window di-minimize, notifikasi muncul ±5 detik dari target. Laptop sleep di tengah sesi lalu bangun, dialog muncul dan tiap pilihan menghasilkan `end_reason` yang benar. App di-kill di tengah sesi lalu dibuka lagi, sesi ter-recover. Break tidak tercatat di DB.
+
+- [ ] **P1.6 Fetcher deadline LMS**
+  - `fetch.rs`: `fetch_source(source)` membaca secret dari keyring dan mengembalikan body. Error dikembalikan tanpa URL.
+  - `lib/sources/lmsIcal.ts` (port `reminder.py`): parse dengan `ical.js`, strip `" is due"`, normalisasi waktu ke UTC, ambil `CATEGORIES` jadi `course_code`, auto-insert ke `courses` kalau belum ada.
+  - Upsert ke `lms_deadlines`: event baru mengisi `first_seen_at`, due berubah mengisi `previous_due_at`, event yang hilang dari feed mengisi `removed_at`.
+  - Kalau P0.1 lolos: `lib/sources/moodleWs.ts` mengisi `url`, nama matkul, dan `submitted`, dengan iCal sebagai fallback.
+  - Jadwal fetch: saat startup, saat resume dari sleep, tiap 60 menit, dan tombol refresh. Setiap percobaan dicatat di `fetch_log`.
+  - *AC:* data asli tampil. Test Vitest dengan fixture `.ics` untuk event baru, due berubah, event hilang, dan strip judul. Saat offline, data terakhir tetap tampil dengan "update terakhir" dan error di `fetch_log` tanpa URL.
+
+- [ ] **P1.7 Deadlines view**
+  - List dikelompokkan per matkul (nama alias), urut berdasarkan due.
+  - Badge urgensi (overdue / hari ini / H-1 / H-3 / minggu ini) di `packages/shared/deadlines.ts`, plus badge baru/berubah.
+  - Tombol: **Buka di LMS** (`url` dari WS, atau `/calendar/view.php?view=day&time=<unix due>`), **Tandai selesai** (bisa di-undo), **Mulai fokus** (timer dengan label deadline), dan **Jadikan task**.
+  - Filter: sembunyikan yang sudah selesai atau lewat.
+  - *AC:* semua tombol jalan di data asli. Ada test Vitest untuk perhitungan badge urgensi (batas hari dalam WIB).
+
+- [ ] **P1.8 Agenda Google Calendar**
+  - `lib/sources/gcalIcal.ts`: fetch via `fetch_source('gcal_ical')`, expand pakai `ical.js` (RRULE, EXDATE, RECURRENCE-ID) untuk rentang hari ini −1 s/d +14 hari dalam Asia/Jakarta, lalu ganti isi `calendar_events` dalam satu transaksi.
+  - Komponen agenda: hari ini dan besok, event all-day di atas.
+  - *AC:* test Vitest dengan fixture P0.2 (kuliah mingguan, event all-day, occurrence yang dipindah, occurrence yang dihapus). Data asli cocok dengan tampilan Google Calendar untuk 7 hari ke depan.
+
+- [ ] **P1.9 Tasks minimal**
+  - CRUD project (nama, warna, arsip) dan task (judul, project, prioritas, status inbox/todo/doing/done, due, notes). Nomor `#num` otomatis.
+  - "Jadikan task" dari deadline: `source = 'lms'`, `lms_deadline_id` terisi, judul dan due disalin.
+  - Status `doing` di-set otomatis saat timer jalan dengan label task tersebut.
+  - *AC:* CRUD bertahan setelah restart. Promote deadline membuat task tertaut tanpa duplikat (kalau di-promote dua kali, buka task yang sudah ada). Subtask/est_sessions belum tampil di UI.
+
+- [ ] **P1.10 Today view**
+  - Agenda hari ini, deadline ≤ 7 hari, task prioritas (doing + prioritas 1 + due ≤ hari ini), quick links dari pinned paths, dan total fokus hari ini.
+  - Tombol **Mulai fokus** di setiap item.
+  - Tombol **Mulai sesi TA**: buka pinned file "TA utama" lalu mulai timer dengan label/project TA.
+  - *AC:* dari satu layar, user bisa melihat deadline terdekat, membuka file TA di Word desktop dengan satu klik, dan memulai sesi fokus yang tertaut. Semua jalan tanpa internet kecuali fetch.
+
+- [ ] **P1.11 Build, backup, dogfood**
+  - `pnpm tauri build`, install, dan pin ke taskbar.
+  - Backup harian `VACUUM INTO` ke folder backup, simpan 7 file terakhir.
+  - Opsional: `tauri-plugin-autostart`.
+  - Dipakai harian selama 7 hari, dengan bug dan friksi dicatat di `docs/dogfood.md`.
+  - *AC:* Definition of Done MVP (section 14) terpenuhi.
+
+### Phase 2: Bot & Sync
+- [ ] Worker `dayboard-bot` + D1 + migration `0001_init.sql` (section 8.2), secret via `wrangler secret put`.
+- [ ] Endpoint `PUT /snapshot`, `GET /inbox`, `POST /inbox/ack` dengan Bearer `DEVICE_TOKEN`, ditambah sync client di desktop (pull → apply → ack → push).
+- [ ] Webhook `POST /telegram` (secret token header, whitelist chat id) dengan command `/today`, `/deadline`, `/add`.
+- [ ] Cron `*/15`: morning brief 06.30 WIB, reminder deadline (port `lms-reminder`), dan peringatan basi.
+- [ ] Deteksi tugas baru/deadline berubah saat `PUT /snapshot`.
+- [ ] Jalan paralel dengan `lms-reminder` sampai checklist 6.4 terpenuhi, lalu pensiunkan alur lama.
+
+### Phase 3: Calendar, Tasks, Stats
+- [ ] Timeline hari/minggu gabungan event + deadline, plus slot kosong.
+- [ ] UI subtask + `est_sessions` (dibandingkan dengan sesi aktual).
+- [ ] Stats & streak.
+- [ ] Bot: `/jadwal`, `/done <#num>`, reminder event 30 menit sebelumnya, recap malam/mingguan.
+- [ ] Opsional: daftar file TA yang terakhir diubah.
+
+### Phase 4: Nice to have
+- [ ] Google Calendar OAuth (write): auto-block slot fokus. Consent screen "In production".
+- [ ] Reminder upload bukti bimbingan.
+- [ ] Mini timer always-on-top.
+- [ ] Upgrade ke Moodle WS kalau Phase 1 masih pakai iCal dan jalurnya ternyata terbuka.
+
+---
+
+## 12. Keamanan & Secrets
+
+- **Credential** (nggak boleh masuk repo, log, SQLite, atau cloud):
+  - URL iCal Moodle (`authtoken`).
+  - Secret iCal Google.
+  - Token Moodle WS. **Ini paling sensitif karena memberi akses penuh ke akun LMS.**
+  - `DEVICE_TOKEN`.
+  - Token bot Telegram.
+  - `TG_WEBHOOK_SECRET`.
+- **Desktop:** secret di Windows Credential Manager via `secret_set`/`secret_get` (D7). JS cuma menyentuh secret saat user menginput di Settings. Fetch dilakukan di Rust.
+- **Bot:** `wrangler secret put TG_TOKEN | TG_CHAT_ID | DEVICE_TOKEN | TG_WEBHOOK_SECRET`. Dev lokal pakai `.dev.vars` (gitignored).
+- **Log:** cuma tipe error + status code, tanpa URL dan tanpa body response (aturan dari `lms-reminder`).
+- **Fixture test:** data sintetis atau yang sudah diredaksi. Jangan copy `calendar.ics` asli mentah-mentah.
+- **Tauri capabilities:** permission minimal. `opener` di-scope ke path yang perlu dan command custom didaftarkan eksplisit.
+- **Sebelum commit:** cek `git diff --staged` untuk memastikan nggak ada secret yang ikut.
+
+## 13. Risiko
+
+| Risiko | Dampak | Mitigasi |
+|---|---|---|
+| Scope creep (lagi TA) | Project nggak selesai, TA ketunda | Patuhi phasing. MVP dulu, dipakai harian, baru lanjut. |
+| Token WS nggak bisa didapat (akun Office365) atau WS dimatikan kampus | Nggak ada link langsung atau status submit | Fallback iCal + calendar day view (D2). |
+| Token WS bocor | Akun LMS terekspos | Credential Manager, nggak pernah di-log atau ke cloud. Revoke lewat halaman Security keys. |
+| Belum familiar Tauri/Rust | Lambat di awal | Spike + gate (D1). Rust dibatasi 4 file. Fallback Electron. |
+| Notifikasi cuma jalan di app terinstall | Tes di dev menyesatkan | Acceptance test notifikasi selalu pakai build terinstall. |
+| Timer telat / laptop sleep | Data sesi salah | Timestamp + heartbeat + dialog interupsi + alarm Rust (D9). |
+| Laptop lama mati | Bot kirim data basi | "Update terakhir" di setiap pesan + peringatan basi (> 3 hari). |
+| CPU Worker free 10ms | Cron/handler gagal | Bot nggak parsing iCal. Snapshot sudah dalam bentuk JSON siap pakai. |
+| Feed Google lambat update | Agenda kurang akurat | Diukur di P0.2. Tampilkan "update terakhir". |
+| File DB lokal rusak/hilang | Riwayat fokus hilang | Backup harian `VACUUM INTO` ke OneDrive. |
+| Secret bocor ke repo | Akun LMS/kalender terekspos | `.gitignore`, Credential Manager, review `git diff --staged`. |
+
+## 14. Definition of Done untuk MVP (akhir Phase 1)
+
+- Gua bisa membuka app, melihat agenda hari ini dan deadline LMS terdekat, lalu klik satu tombol untuk membuka file TA di Word desktop.
+- Gua bisa mulai sesi fokus 45/15 yang tertaut ke task atau deadline, dapat notifikasi saat selesai (walaupun window di-minimize), dan sesinya tercatat dengan benar walaupun laptop sempat sleep.
+- Semua fitur di atas jalan tanpa internet, kecuali fetch LMS dan kalender. Data terakhir tetap tampil dengan "update terakhir".
+- Dipakai harian selama 1 minggu tanpa balik ke timer manual.
+
+## 15. Open Questions
+
+Semua Open Questions v0.1 sudah diputuskan (lihat Decision Log):
+
+| v0.1 | Keputusan |
+|---|---|
+| 1. Nama app | Dayboard |
+| 2. Tauri vs Electron | D1 |
+| 3. Moodle iCal vs WS | D2 |
+| 4. Calendar iCal vs OAuth | D3 |
+| 5. Hosting bot | D4 |
+| 6. Struktur repo | D5 |
+| 7. Data di cloud | D6 + section 7.2 |
+
+Yang masih **perlu dicek** (semuanya punya task Phase 0):
+- Jalur token Moodle WS untuk akun Office365, fungsi yang diizinkan, dan field `url` (P0.1).
+- Kesegaran feed iCal Google saat di-fetch langsung, penanganan RECURRENCE-ID, dan rentang export iCal Moodle (P0.2).
+- `openPath(path, "winword")` di Windows, path Google Drive for Desktop (P0.3).
+- Fetch LMS dari reqwest lolos Cloudflare, dan akurasi alarm Rust saat window di-minimize (P0.4).
+- Autostart di Windows (P1.11, opsional).
