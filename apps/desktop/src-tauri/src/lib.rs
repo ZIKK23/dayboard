@@ -6,12 +6,13 @@ use tauri_plugin_sql::{Migration, MigrationKind};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    // SPIKE P0.4: DB terpisah (spike.db) supaya dayboard.db tetap bersih untuk
-    // migration 0001_init.sql di P1.1. Blok ini dihapus di P1.1.
-    let spike_migrations = vec![Migration {
+    // Migration forward-only (PROJECT_PLAN.md section 9). File SQL ditanam ke binary
+    // saat compile lewat include_str!, lalu dijalankan plugin saat Database.load().
+    // Plugin mencatat versi yang sudah jalan, jadi restart tidak menjalankan ulang.
+    let migrations = vec![Migration {
         version: 1,
-        description: "spike_create_ping",
-        sql: "CREATE TABLE ping (id TEXT PRIMARY KEY, note TEXT NOT NULL, created_at TEXT NOT NULL);",
+        description: "init",
+        sql: include_str!("../migrations/0001_init.sql"),
         kind: MigrationKind::Up,
     }];
 
@@ -20,7 +21,7 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .plugin(
             tauri_plugin_sql::Builder::default()
-                .add_migrations("sqlite:spike.db", spike_migrations)
+                .add_migrations("sqlite:dayboard.db", migrations)
                 .build(),
         )
         // State bersama untuk alarm (lihat timer.rs)

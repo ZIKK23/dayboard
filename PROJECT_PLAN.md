@@ -40,6 +40,7 @@
 | D11 | **Label sesi fokus opsional.** Satu sesi boleh terhubung ke task, deadline, project, atau label bebas, atau tanpa apa pun. | v0.1 kontradiktif ("wajib terhubung" vs "boleh tanpa label"). |
 | D12 | **Waktu disimpan sebagai TEXT ISO-8601 UTC**, ditampilkan dalam Asia/Jakarta. | Satu aturan, nggak ada bug timezone di query. |
 | D13 | **(P0.4) Command Rust: `secret_set`/`secret_status`/`secret_delete` + `fetch_ical(source)` + `moodle_ws(function, params)`.** Nggak ada `secret_get` untuk JS. Key secret di-whitelist di `secrets.rs`. Menggantikan rencana `secret_get` + `fetch_source` tunggal. | Kalau JS bisa membaca secret, tujuan D7 hilang. WS butuh POST dengan parameter per fungsi, beda dengan iCal yang cukup GET, jadi dua command lebih jelas daripada satu command generik. |
+| D14 | **(P1.1) Operasi yang harus atomik ditulis sebagai satu statement SQL**, bukan `BEGIN`/`COMMIT` dari JS. Contoh: `INSERT INTO tasks (..., num, ...) SELECT ..., COALESCE(MAX(num), 0) + 1, ... FROM tasks`. Kalau nanti butuh transaksi multi-statement, buat command Rust khusus. | `tauri-plugin-sql` memakai pool koneksi sqlx. `BEGIN` dari JS bisa jalan di koneksi berbeda dengan statement berikutnya, jadi transaksinya nggak dijamin. |
 
 ### 0.2 Review kritis v0.1 (yang diubah dan kenapa)
 
@@ -443,7 +444,7 @@ CREATE TABLE inbox_applied (                 -- idempotensi command dari bot (Ph
 ```
 
 Catatan:
-- `tasks.num` diisi dengan `COALESCE(MAX(num), 0) + 1` di dalam transaksi insert.
+- `tasks.num` diisi dengan `COALESCE(MAX(num), 0) + 1` di dalam statement `INSERT … SELECT` yang sama (D14).
 - Durasi fokus aktual sebuah sesi = `ended_at − started_at − paused_ms`. Untuk `interrupted_cut`, `ended_at = last_tick_at`.
 - Secret **tidak pernah** ada di tabel mana pun.
 
@@ -592,13 +593,13 @@ Hasil tiap task dicatat di `docs/spikes/<task>.md`. **Jangan tulis secret, token
 
 ### Phase 1: MVP Desktop (offline-capable)
 
-- [ ] **P1.1 Schema & DB layer**
+- [x] **P1.1 Schema & DB layer**: selesai 2026-11-08. Helper CRUD per tabel ditambahkan di task fiturnya. `lib/db.ts` berisi koneksi, `select`/`execute`, tipe baris semua tabel, `settings`, dan `fetch_log`.
   - `0001_init.sql` sesuai section 8.1, registrasi migration di `lib.rs`.
   - `lib/db.ts`: koneksi singleton, `PRAGMA foreign_keys = ON`, dan helper query typed per tabel (SQL polos).
   - `lib/time.ts`: `nowIso()`, konversi ke Asia/Jakarta, dan format tanggal Indonesia.
   - *AC:* install bersih membuat `dayboard.db` di AppData dengan semua tabel. Restart nggak menjalankan ulang migration. Ada test Vitest untuk `time.ts`.
 
-- [ ] **P1.2 App shell**
+- [ ] **P1.2 App shell**: kode selesai 2026-11-08 (Tailwind v4 + shadcn/ui radix, tema terang/gelap ikut Windows, panel spike pindah sementara ke Settings). Layout 1280×800 dan 1024×700 sudah dicek lewat screenshot. Tinggal dicek user: klik semua halaman.
   - Tailwind + shadcn/ui. Layout dengan sidebar: Today, Timer, Deadlines, Tasks, Settings. Navigasi berbasis state, tanpa router.
   - Komponen status kecil "update terakhir" (dibaca dari `fetch_log`).
   - *AC:* semua halaman bisa dibuka, tanpa error di console, dan tampilan rapi di ukuran window 1280×800 dan 1024×700.

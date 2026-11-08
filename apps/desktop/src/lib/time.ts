@@ -1,0 +1,76 @@
+// Semua waktu disimpan sebagai ISO-8601 UTC (D12) dan ditampilkan dalam Asia/Jakarta.
+// Komponen tidak boleh memformat tanggal sendiri — selalu lewat modul ini.
+
+export const TIME_ZONE = "Asia/Jakarta";
+// WIB = UTC+7 tetap (Indonesia tidak memakai DST), jadi offset boleh konstan.
+const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Waktu sekarang (atau `now`) sebagai ISO UTC, mis. "2026-11-08T03:00:00.000Z". */
+export function nowIso(now: Date = new Date()): string {
+  return now.toISOString();
+}
+
+/** Kunci tanggal WIB "YYYY-MM-DD" dari ISO UTC. Dipakai untuk grup per hari. */
+export function jakartaDateKey(iso: string): string {
+  return new Date(Date.parse(iso) + WIB_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+/**
+ * Rentang satu hari WIB dalam ISO UTC: [start, end).
+ * `offsetDays` = 0 untuk hari ini, 1 untuk besok, -1 untuk kemarin.
+ * Contoh: hari WIB 2026-11-09 → start "2026-11-08T17:00:00.000Z".
+ */
+export function jakartaDayRange(nowIsoValue: string, offsetDays = 0): { start: string; end: string } {
+  const key = jakartaDateKey(nowIsoValue);
+  const startMs = Date.parse(`${key}T00:00:00.000Z`) - WIB_OFFSET_MS + offsetDays * DAY_MS;
+  return { start: new Date(startMs).toISOString(), end: new Date(startMs + DAY_MS).toISOString() };
+}
+
+const dateFmt = new Intl.DateTimeFormat("id-ID", {
+  timeZone: TIME_ZONE,
+  weekday: "long",
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
+
+const timeFmt = new Intl.DateTimeFormat("id-ID", {
+  timeZone: TIME_ZONE,
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+/** "Senin, 9 Nov 2026" */
+export function formatDate(iso: string): string {
+  const parts = Object.fromEntries(dateFmt.formatToParts(new Date(iso)).map((p) => [p.type, p.value]));
+  return `${parts.weekday}, ${parts.day} ${parts.month} ${parts.year}`;
+}
+
+/** "07:00" (24 jam, WIB) */
+export function formatTime(iso: string): string {
+  const parts = Object.fromEntries(timeFmt.formatToParts(new Date(iso)).map((p) => [p.type, p.value]));
+  return `${parts.hour}:${parts.minute}`;
+}
+
+/** "Senin, 9 Nov 2026 07:00" */
+export function formatDateTime(iso: string): string {
+  return `${formatDate(iso)} ${formatTime(iso)}`;
+}
+
+/**
+ * Label relatif untuk "update terakhir": "baru saja", "5 menit lalu", "3 jam lalu",
+ * "kemarin 21:00", atau tanggal lengkap kalau lebih lama.
+ */
+export function formatRelative(iso: string, nowIsoValue: string): string {
+  const diffMs = Date.parse(nowIsoValue) - Date.parse(iso);
+  const minutes = Math.floor(diffMs / 60_000);
+  if (minutes < 1) return "baru saja";
+  if (minutes < 60) return `${minutes} menit lalu`;
+  if (jakartaDateKey(iso) === jakartaDateKey(nowIsoValue)) return `${Math.floor(minutes / 60)} jam lalu`;
+  if (jakartaDateKey(iso) === jakartaDateKey(jakartaDayRange(nowIsoValue, -1).start)) {
+    return `kemarin ${formatTime(iso)}`;
+  }
+  return formatDateTime(iso);
+}

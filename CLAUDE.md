@@ -49,7 +49,7 @@ Lihat PROJECT_PLAN.md section 10. Ringkasnya:
 - **Logika murni dipisah dari I/O.** Parser, state machine timer, perhitungan urgensi/reminder, dan diff deadline menerima input (termasuk `now`) sebagai parameter dan **wajib** punya test Vitest.
 - **Waktu:** disimpan sebagai TEXT ISO-8601 UTC, ditampilkan dalam Asia/Jakarta lewat `lib/time.ts`. Jangan format tanggal langsung di komponen.
 - **Timer:** sisa waktu selalu dihitung dari timestamp. `setInterval` cuma untuk re-render UI, bukan sumber waktu. Alarm akhir sesi dijalankan di Rust (`timer.rs`).
-- **Id:** `crypto.randomUUID()`. Nomor pendek task (`tasks.num`) = `MAX(num)+1` di dalam transaksi.
+- **Id:** `crypto.randomUUID()`. Nomor pendek task (`tasks.num`) = `COALESCE(MAX(num),0)+1` di dalam satu statement `INSERT … SELECT`. Jangan `BEGIN`/`COMMIT` dari JS karena plugin pakai pool koneksi (D14).
 - **SQL:** SQL polos dengan parameter binding (`$1`, `$2`, …) dan helper typed di `lib/db.ts`. Jangan pernah menyusun SQL dengan konkatenasi string.
 - Fetch ke luar (iCal LMS, Moodle WS, iCal Google) **hanya** lewat command Rust `fetch_ical` / `moodle_ws`, bukan `fetch()` dari WebView (kena CORS, dan secret nggak boleh lewat JS).
 - Komponen React: function component + hooks. State lokal dulu, dan baru tambah state library kalau benar-benar perlu.

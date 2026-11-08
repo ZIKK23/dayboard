@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+import { formatDate, formatDateTime, formatRelative, formatTime, jakartaDateKey, jakartaDayRange, nowIso } from "./time";
+
+describe("nowIso", () => {
+  it("mengembalikan ISO UTC dari Date yang diberikan", () => {
+    expect(nowIso(new Date(Date.UTC(2026, 10, 8, 3, 0, 0)))).toBe("2026-11-08T03:00:00.000Z");
+  });
+});
+
+describe("jakartaDateKey", () => {
+  it("16:59Z masih hari yang sama di WIB (23:59)", () => {
+    expect(jakartaDateKey("2026-11-27T16:59:00Z")).toBe("2026-11-27");
+  });
+  it("17:00Z sudah ganti hari di WIB (00:00)", () => {
+    expect(jakartaDateKey("2026-11-27T17:00:00Z")).toBe("2026-11-28");
+  });
+});
+
+describe("jakartaDayRange", () => {
+  it("hari ini WIB dimulai 17:00Z hari sebelumnya", () => {
+    expect(jakartaDayRange("2026-11-09T02:00:00Z")).toEqual({
+      start: "2026-11-08T17:00:00.000Z",
+      end: "2026-11-09T17:00:00.000Z",
+    });
+  });
+  it("tengah malam WIB (setelah 17:00Z) dihitung hari berikutnya", () => {
+    expect(jakartaDayRange("2026-11-08T18:30:00Z").start).toBe("2026-11-08T17:00:00.000Z");
+  });
+  it("offset hari (besok, kemarin) melintasi batas bulan", () => {
+    expect(jakartaDayRange("2026-11-30T10:00:00Z", 1).start).toBe("2026-11-30T17:00:00.000Z");
+    expect(jakartaDayRange("2026-12-01T10:00:00Z", -1).start).toBe("2026-11-29T17:00:00.000Z");
+  });
+});
+
+describe("format (Asia/Jakarta, bahasa Indonesia)", () => {
+  it("deadline Moodle 16:59Z tampil 23:59 WIB", () => {
+    expect(formatTime("2026-11-27T16:59:00Z")).toBe("23:59");
+    expect(formatDate("2026-11-27T16:59:00Z")).toBe("Jumat, 27 Nov 2026");
+  });
+  it("kuliah 07:00 WIB = 00:00Z", () => {
+    expect(formatDateTime("2026-11-09T00:00:00Z")).toBe("Senin, 9 Nov 2026 07:00");
+  });
+  it("jam setelah tengah malam WIB tidak tampil 24:xx", () => {
+    expect(formatTime("2026-11-08T17:05:00Z")).toBe("00:05");
+  });
+});
+
+describe("formatRelative", () => {
+  const now = "2026-11-09T05:00:00Z"; // Senin 9 Nov 12:00 WIB
+  it("di bawah 1 menit", () => {
+    expect(formatRelative("2026-11-09T04:59:30Z", now)).toBe("baru saja");
+  });
+  it("menit", () => {
+    expect(formatRelative("2026-11-09T04:15:00Z", now)).toBe("45 menit lalu");
+  });
+  it("jam, masih hari yang sama di WIB", () => {
+    expect(formatRelative("2026-11-09T01:30:00Z", now)).toBe("3 jam lalu");
+  });
+  it("kemarin (WIB)", () => {
+    expect(formatRelative("2026-11-08T14:00:00Z", now)).toBe("kemarin 21:00");
+  });
+  it("lebih lama → tanggal lengkap", () => {
+    expect(formatRelative("2026-11-06T02:00:00Z", now)).toBe("Jumat, 6 Nov 2026 09:00");
+  });
+});
