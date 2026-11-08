@@ -27,18 +27,19 @@
 
 | # | Keputusan | Alasan |
 |---|---|---|
-| D1 | **Tauri v2**, dengan spike gate di Phase 0 (P0.3–P0.4). Kalau spike nggak beres dalam ±2 sesi, pindah ke **Electron** dan catat di sini. | Ringan dan plugin resmi mencukupi (opener, notification, sql, dialog, autostart). Kode Rust dibatasi ke 4 file kecil (`lib.rs`, `timer.rs`, `secrets.rs`, `fetch.rs`). Electron jadi jaring pengaman, bukan default. |
+| D1 | **Tauri v2**, dengan spike gate di Phase 0 (P0.3–P0.4). Kalau spike nggak beres dalam ±2 sesi, pindah ke **Electron** dan catat di sini. | Ringan dan plugin resmi mencukupi (opener, notification, sql, dialog, autostart). Kode Rust dibatasi ke 4 file kecil (`lib.rs`, `timer.rs`, `secrets.rs`, `fetch.rs`). Electron jadi jaring pengaman, bukan default. **Gate lolos 2026-11-08 (P0.3 + P0.4 dalam 1 sesi), jadi Tauri final.** |
 | D2 | **Moodle: Web Service (WS) jadi sumber utama deadline, iCal jadi fallback.** *(Dikonfirmasi P0.1, 2026-11-08.)* Token diambil lewat alur SSO app mobile (`admin/tool/mobile/launch.php`). | P0.1 membuktikan WS aktif, dan token bisa didapat untuk akun Office365 tanpa password. WS memberi URL activity (cmid), nama matkul lengkap, dan status submission. iCal **kehilangan** tugas di luar ±60 hari ke depan dan tidak punya URL. Detail: `docs/spikes/moodle-ws.md`. |
 | D3 | **Google Calendar lewat secret iCal (read-only).** Agenda hari ini/7 hari masuk **Phase 1**, timeline mingguan + slot kosong di Phase 3, OAuth (write) di Phase 4. | Today view tanpa jadwal nggak memenuhi tujuan "satu layar". Write ke kalender belum dibutuhkan. |
 | D4 | **Bot: Cloudflare Workers + D1 + 1 Cron Trigger (tiap 15 menit).** | User nggak mau Supabase. D1 itu SQLite, jadi dialeknya sama dengan DB lokal. Gratis dan cuma 1 platform. Free plan cuma dapat CPU 10ms per invocation, jadi **bot nggak parsing iCal**: desktop yang push agenda yang sudah di-expand. |
 | D5 | **Monorepo baru `dayboard`** (pnpm workspace): `apps/desktop`, `apps/bot`, `packages/shared`. `lms-reminder` **tidak di-merge**. | `lms-reminder` itu Python, history-nya penuh commit otomatis, dan masih jalan. Logikanya di-port ke TS. Repo lama dipensiunkan setelah bot baru setara fiturnya (section 6.4). |
 | D6 | **Sync = snapshot push + inbox commands.** Desktop adalah satu-satunya penulis data asli. | Untuk 1 user, sync dua arah dengan LWW itu overkill dan paling rawan bug (lihat 0.2). Dengan satu penulis, nggak ada konflik yang perlu diresolve. Detail di section 7.2. |
-| D7 | **Secret disimpan di Windows Credential Manager** (crate Rust `keyring`, command `secret_set`/`secret_get`). Fetch ke sumber eksternal (iCal LMS, iCal Google, Moodle WS) dilakukan di Rust. | Token Moodle WS = akses penuh ke akun LMS, jadi nggak boleh di file plaintext. Fetch dari Rust juga menghindari CORS di WebView dan secret nggak perlu lewat JS. |
+| D7 | **Secret disimpan di Windows Credential Manager** (crate Rust `keyring`, command `secret_set`/`secret_status`/`secret_delete`; **nilai secret nggak pernah dikirim ke JS**, cuma dibaca di Rust). Fetch ke sumber eksternal (iCal LMS, iCal Google, Moodle WS) dilakukan di Rust. | Token Moodle WS = akses penuh ke akun LMS, jadi nggak boleh di file plaintext. Fetch dari Rust juga menghindari CORS di WebView dan secret nggak perlu lewat JS. |
 | D8 | **Sesi break tidak dicatat** di `focus_sessions` (break cuma state timer). Subtask, `est_sessions`, status `doing`, dan deteksi baru/berubah di desktop **tetap ada**. | Stats cuma butuh data fokus. Kolom subtask/est_sessions sudah ada di schema sejak awal, tapi UI-nya baru di Phase 3. |
 | D9 | **Laptop sleep / app tertutup di tengah sesi:** heartbeat `last_tick_at` tiap 15 detik. Gap > 2 menit memunculkan dialog *"Sesi terputus N menit"* dengan pilihan [Hitung] / [Potong di HH:MM] / [Lanjutkan sisa]. Kalau diabaikan, default-nya **Potong**. Alarm akhir sesi + notifikasi dijalankan di Rust. | Data tetap jujur, tapi user yang memutuskan. Timer JS di WebView2 bisa di-throttle saat window di-minimize, dan dukungan `backgroundThrottling` di Windows belum jelas. |
 | D10 | **UI: Vite + React + TS (strict) + Tailwind + shadcn/ui**, tanpa router library (navigasi berbasis state). **Test: Vitest** untuk logika murni. SQL polos dengan helper typed, tanpa ORM. | Familiar untuk user dan minim dependency. |
 | D11 | **Label sesi fokus opsional.** Satu sesi boleh terhubung ke task, deadline, project, atau label bebas, atau tanpa apa pun. | v0.1 kontradiktif ("wajib terhubung" vs "boleh tanpa label"). |
 | D12 | **Waktu disimpan sebagai TEXT ISO-8601 UTC**, ditampilkan dalam Asia/Jakarta. | Satu aturan, nggak ada bug timezone di query. |
+| D13 | **(P0.4) Command Rust: `secret_set`/`secret_status`/`secret_delete` + `fetch_ical(source)` + `moodle_ws(function, params)`.** Nggak ada `secret_get` untuk JS. Key secret di-whitelist di `secrets.rs`. Menggantikan rencana `secret_get` + `fetch_source` tunggal. | Kalau JS bisa membaca secret, tujuan D7 hilang. WS butuh POST dengan parameter per fungsi, beda dengan iCal yang cukup GET, jadi dua command lebih jelas daripada satu command generik. |
 
 ### 0.2 Review kritis v0.1 (yang diubah dan kenapa)
 
@@ -499,7 +500,7 @@ dayboard/
 │  │  │  ├─ lib/
 │  │  │  │  ├─ db.ts         # koneksi + helper query typed
 │  │  │  │  ├─ time.ts       # UTC ↔ Asia/Jakarta, format
-│  │  │  │  ├─ secrets.ts    # wrapper invoke('secret_get'/'secret_set')
+│  │  │  │  ├─ secrets.ts    # wrapper invoke('secret_set'/'secret_status'/'secret_delete')
 │  │  │  │  └─ sources/      # lmsIcal.ts, moodleWs.ts, gcalIcal.ts (parser + upsert)
 │  │  │  ├─ App.tsx
 │  │  │  └─ main.tsx
@@ -508,7 +509,7 @@ dayboard/
 │  │  │  │  ├─ lib.rs        # register plugin, migrations, command
 │  │  │  │  ├─ timer.rs      # alarm akhir sesi + notifikasi
 │  │  │  │  ├─ secrets.rs    # keyring → Credential Manager
-│  │  │  │  └─ fetch.rs      # fetch_source (reqwest + User-Agent)
+│  │  │  │  └─ fetch.rs      # fetch_ical + moodle_ws (reqwest + User-Agent)
 │  │  │  ├─ migrations/      # 0001_init.sql, ...
 │  │  │  ├─ capabilities/default.json
 │  │  │  ├─ Cargo.toml
@@ -572,7 +573,7 @@ Hasil tiap task dicatat di `docs/spikes/<task>.md`. **Jangan tulis secret, token
   - Cek parameter `preset_what`/`preset_time` di URL iCal Moodle (rentang waktu export).
   - *AC:* `docs/spikes/ical.md` berisi temuan di atas. Fixture `.ics` sintetis (tanpa data pribadi) untuk kasus mingguan, all-day, dan occurrence yang dipindah sudah disiapkan untuk P1.8.
 
-- [ ] **P0.3 Spike Tauri A: toolchain, opener, notifikasi**
+- [x] **P0.3 Spike Tauri A: toolchain, opener, notifikasi**: selesai 2026-11-08. Word, Explorer, dan notifikasi "Dayboard" lolos di app terinstall. Lihat `docs/spikes/tauri.md`. Cek Google Drive for Desktop dan link folder bimbingan pindah ke P1.3 (pinned paths).
   - Install rustup (stable) + Visual Studio Build Tools (workload "Desktop development with C++"). WebView2 sudah ada di Windows 11.
   - Scaffold `apps/desktop` (create-tauri-app, template React + TS, pnpm).
   - Satu tombol `openPath(<file TA .docx>)` dan satu tombol `openPath(<folder TA>)`.
@@ -581,10 +582,10 @@ Hasil tiap task dicatat di `docs/spikes/<task>.md`. **Jangan tulis secret, token
   - Cek path lokal OneDrive folder TA dan apakah Google Drive for Desktop terpasang (catat path folder bimbingan atau URL web-nya).
   - *AC:* `.docx` terbuka di **Word desktop**, folder terbuka di Explorer, dan notifikasi tampil dengan nama "Dayboard" dari app yang terinstall. Permission `opener` di `capabilities/default.json` di-scope ke folder yang perlu saja. Waktu compile pertama dan kendala dicatat di `docs/spikes/tauri.md`.
 
-- [ ] **P0.4 Spike Tauri B: SQLite, keyring, fetch Rust, alarm**
+- [x] **P0.4 Spike Tauri B: SQLite, keyring, fetch Rust, alarm**: selesai 2026-11-08. SQLite bertahan setelah restart, secret tersimpan di Credential Manager, fetch iCal LMS dari Rust lolos Cloudflare, dan alarm tepat waktu saat minimize. Gate D1 lolos. Lihat `docs/spikes/tauri.md`.
   - `tauri-plugin-sql` + migration uji (create, insert, select).
-  - Crate `keyring`: command `secret_set`/`secret_get`, round-trip, dan entri terlihat di Credential Manager.
-  - Command `fetch_source` (reqwest, `User-Agent: Mozilla/5.0`, timeout 30 detik) yang mengambil iCal LMS dari laptop memakai URL dari keyring.
+  - Crate `keyring`: command `secret_set`/`secret_status`/`secret_delete` (D13), round-trip, dan entri terlihat di Credential Manager.
+  - Command `fetch_ical` + `moodle_ws` (D13; reqwest, `User-Agent: Mozilla/5.0`, timeout 30 detik) yang mengambil iCal LMS dari laptop memakai URL dari keyring.
   - Prototipe alarm di Rust (loop cek jam tiap 1 detik), dites dengan window di-minimize selama 2 menit.
   - *AC:* data bertahan setelah restart app. Secret nggak muncul di log atau file mana pun. Fetch LMS mengembalikan `BEGIN:VCALENDAR` (lolos Cloudflare). Notifikasi alarm muncul ±5 detik dari target saat window di-minimize.
   - **Gate D1:** kalau P0.3 + P0.4 nggak beres dalam ±2 sesi, putuskan pindah ke Electron dan update Decision Log.
@@ -623,7 +624,7 @@ Hasil tiap task dicatat di `docs/spikes/<task>.md`. **Jangan tulis secret, token
   - *AC (dites di build terinstall):* dengan durasi 1 menit dan window di-minimize, notifikasi muncul ±5 detik dari target. Laptop sleep di tengah sesi lalu bangun, dialog muncul dan tiap pilihan menghasilkan `end_reason` yang benar. App di-kill di tengah sesi lalu dibuka lagi, sesi ter-recover. Break tidak tercatat di DB.
 
 - [ ] **P1.6 Fetcher deadline LMS**
-  - `fetch.rs`: `fetch_source(source)` membaca secret dari keyring dan mengembalikan body. Error dikembalikan tanpa URL.
+  - `fetch.rs`: `fetch_ical(source)` dan `moodle_ws(function, params)` membaca secret dari keyring dan mengembalikan body (D13). Error dikembalikan tanpa URL.
   - `lib/sources/lmsIcal.ts` (port `reminder.py`): parse dengan `ical.js`, strip `" is due"`, normalisasi waktu ke UTC, ambil `CATEGORIES` jadi `course_code`, auto-insert ke `courses` kalau belum ada.
   - Upsert ke `lms_deadlines`: event baru mengisi `first_seen_at`, due berubah mengisi `previous_due_at`, event yang hilang dari feed mengisi `removed_at`.
   - **Sumber utama (D2):** `lib/sources/moodleWs.ts`.
@@ -642,7 +643,7 @@ Hasil tiap task dicatat di `docs/spikes/<task>.md`. **Jangan tulis secret, token
   - *AC:* semua tombol jalan di data asli. Ada test Vitest untuk perhitungan badge urgensi (batas hari dalam WIB).
 
 - [ ] **P1.8 Agenda Google Calendar**
-  - `lib/sources/gcalIcal.ts`: fetch via `fetch_source('gcal_ical')`, expand pakai `ical.js` (RRULE, EXDATE, RECURRENCE-ID) untuk rentang hari ini −1 s/d +14 hari dalam Asia/Jakarta, lalu ganti isi `calendar_events` dalam satu transaksi.
+  - `lib/sources/gcalIcal.ts`: fetch via `fetch_ical('gcal_ical')`, expand pakai `ical.js` (RRULE, EXDATE, RECURRENCE-ID) untuk rentang hari ini −1 s/d +14 hari dalam Asia/Jakarta, lalu ganti isi `calendar_events` dalam satu transaksi.
   - Komponen agenda: hari ini dan besok, event all-day di atas.
   - *AC:* test Vitest dengan fixture P0.2 (kuliah mingguan, event all-day, occurrence yang dipindah, occurrence yang dihapus). Data asli cocok dengan tampilan Google Calendar untuk 7 hari ke depan.
 
@@ -697,7 +698,7 @@ Hasil tiap task dicatat di `docs/spikes/<task>.md`. **Jangan tulis secret, token
   - `DEVICE_TOKEN`.
   - Token bot Telegram.
   - `TG_WEBHOOK_SECRET`.
-- **Desktop:** secret di Windows Credential Manager via `secret_set`/`secret_get` (D7). JS cuma menyentuh secret saat user menginput di Settings. Fetch dilakukan di Rust.
+- **Desktop:** secret di Windows Credential Manager via `secret_set`/`secret_status` (D7, D13). JS cuma menyentuh secret saat user menginput di Settings. Fetch dilakukan di Rust.
 - **Bot:** `wrangler secret put TG_TOKEN | TG_CHAT_ID | DEVICE_TOKEN | TG_WEBHOOK_SECRET`. Dev lokal pakai `.dev.vars` (gitignored).
 - **Log:** cuma tipe error + status code, tanpa URL dan tanpa body response (aturan dari `lms-reminder`).
 - **Fixture test:** data sintetis atau yang sudah diredaksi. Jangan copy `calendar.ics` asli mentah-mentah.
@@ -745,5 +746,5 @@ Yang masih **perlu dicek** (semuanya punya task Phase 0):
 - Masa berlaku token Moodle WS, dan apakah token bisa diambil ulang dari dalam app (window Tauri yang menangkap redirect `moodlemobile://`) (P0.4/P1.3).
 - `openPath` .docx membuka Word desktop. Asosiasi `.docx` di laptop sudah ke `WINWORD.EXE`, jadi parameter `with` nggak dibutuhkan. Dikonfirmasi di P0.3.
 - Google Drive for Desktop **tidak terpasang**, jadi folder bimbingan disimpan sebagai pinned path `url`.
-- Fetch LMS dari reqwest lolos Cloudflare, dan akurasi alarm Rust saat window di-minimize (P0.4).
+- ~~Fetch LMS dari reqwest lolos Cloudflare, dan akurasi alarm Rust saat window di-minimize (P0.4).~~ Terverifikasi di P0.4.
 - Autostart di Windows (P1.11, opsional).

@@ -51,7 +51,7 @@ Lihat PROJECT_PLAN.md section 10. Ringkasnya:
 - **Timer:** sisa waktu selalu dihitung dari timestamp. `setInterval` cuma untuk re-render UI, bukan sumber waktu. Alarm akhir sesi dijalankan di Rust (`timer.rs`).
 - **Id:** `crypto.randomUUID()`. Nomor pendek task (`tasks.num`) = `MAX(num)+1` di dalam transaksi.
 - **SQL:** SQL polos dengan parameter binding (`$1`, `$2`, …) dan helper typed di `lib/db.ts`. Jangan pernah menyusun SQL dengan konkatenasi string.
-- Fetch ke luar (iCal LMS, Moodle WS, iCal Google) **hanya** lewat command Rust `fetch_source`, bukan `fetch()` dari WebView (kena CORS, dan secret nggak boleh lewat JS).
+- Fetch ke luar (iCal LMS, Moodle WS, iCal Google) **hanya** lewat command Rust `fetch_ical` / `moodle_ws`, bukan `fetch()` dari WebView (kena CORS, dan secret nggak boleh lewat JS).
 - Komponen React: function component + hooks. State lokal dulu, dan baru tambah state library kalau benar-benar perlu.
 - Jaga dependency seminimal mungkin. Sebelum menambah package, cek apakah platform atau library yang sudah ada bisa.
 
@@ -65,7 +65,7 @@ Lihat PROJECT_PLAN.md section 10. Ringkasnya:
 ## Secrets (WAJIB)
 - Credential: URL iCal Moodle (`authtoken`), secret iCal Google, token Moodle WS (akses penuh akun LMS), `DEVICE_TOKEN`, `TG_TOKEN`, `TG_CHAT_ID`, `TG_WEBHOOK_SECRET`.
 - **Jangan pernah** commit, log, print, atau menyimpan credential di SQLite, localStorage, file config, fixture test, `docs/`, atau pesan commit.
-- Desktop: simpan dan baca hanya via command `secret_set`/`secret_get` (Windows Credential Manager). UI cuma menampilkan status "tersimpan" / "belum".
+- Desktop: simpan via command `secret_set`, cek via `secret_status` (Windows Credential Manager). Nilai secret cuma dibaca di Rust, jangan pernah bikin command yang mengembalikan nilainya ke JS. UI cuma menampilkan status "tersimpan" / "belum".
 - Bot: `wrangler secret put <NAMA>`. Dev lokal pakai `apps/bot/.dev.vars` (gitignored).
 - Log dan pesan error cuma berisi tipe error + status code. **Jangan sertakan URL atau body response.**
 - Fixture test pakai data sintetis atau yang sudah diredaksi. Jangan copy `calendar.ics` asli dari `lms-reminder`.

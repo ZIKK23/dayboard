@@ -1,0 +1,38 @@
+[package]
+name = "dayboard"
+version = "0.1.0"
+description = "Dayboard — study command center"
+authors = ["Hilmi Zikri"]
+edition = "2024"
+
+[lib]
+# Suffix _lib wajib di Windows supaya nama lib tidak bentrok dengan binary
+# (https://github.com/rust-lang/cargo/issues/8519)
+name = "dayboard_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-opener = "2"
+tauri-plugin-notification = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri-plugin-sql = { version = "2", features = ["sqlite"] }
+# Windows Credential Manager
+keyring = { version = "3", features = ["windows-native"] }
+reqwest = "0.12"
+tokio = { version = "1", features = ["time"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+
+# https://tauri.app/concept/size/#cargo-configuration
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "abort"
+strip = true
