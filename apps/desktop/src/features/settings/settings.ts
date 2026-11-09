@@ -5,6 +5,10 @@ export type AppSettings = {
   breakMinutes: number;
   fetchIntervalMinutes: number;
   backupDir: string | null;
+  /** Pinned path (file) yang dibuka tombol "Mulai sesi TA". */
+  taPinnedId: string | null;
+  /** Project untuk sesi TA (opsional). */
+  taProjectId: string | null;
 };
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -12,6 +16,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   breakMinutes: 15,
   fetchIntervalMinutes: 60,
   backupDir: null,
+  taPinnedId: null,
+  taProjectId: null,
 };
 
 export const SETTING_LIMITS = {
@@ -29,7 +35,7 @@ function clampInt(value: unknown, fallback: number, { min, max }: { min: number;
 /** Gabungkan nilai tersimpan (bisa rusak/kurang) dengan default, dan jepit ke batas wajar. */
 export function normalizeSettings(raw: unknown): AppSettings {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  const backup = typeof r.backupDir === "string" && r.backupDir.trim() ? r.backupDir.trim() : null;
+  const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
   return {
     focusMinutes: clampInt(r.focusMinutes, DEFAULT_SETTINGS.focusMinutes, SETTING_LIMITS.focusMinutes),
     breakMinutes: clampInt(r.breakMinutes, DEFAULT_SETTINGS.breakMinutes, SETTING_LIMITS.breakMinutes),
@@ -38,7 +44,9 @@ export function normalizeSettings(raw: unknown): AppSettings {
       DEFAULT_SETTINGS.fetchIntervalMinutes,
       SETTING_LIMITS.fetchIntervalMinutes,
     ),
-    backupDir: backup,
+    backupDir: str(r.backupDir),
+    taPinnedId: str(r.taPinnedId),
+    taProjectId: str(r.taProjectId),
   };
 }
 

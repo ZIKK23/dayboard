@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { disable as disableAutostart, enable as enableAutostart, isEnabled as autostartEnabled } from "@tauri-apps/plugin-autostart";
+import { loadBackupState, runDailyBackup, BACKUP_KEEP, type BackupState } from "@/lib/backup";
+import { formatRelative, nowIso } from "@/lib/time";
 import { DEFAULT_SETTINGS, SETTING_LIMITS, normalizeSettings, type AppSettings } from "./settings";
 import { loadSettings, saveSettings } from "./queries";
 import { Section, StatusText } from "./Section";
@@ -23,6 +26,8 @@ export function GeneralSection() {
   });
   const [backupDir, setBackupDir] = useState<string | null>(null);
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
+  const [backup, setBackup] = useState<BackupState | undefined>(undefined);
+  const [autostart, setAutostart] = useState<boolean | null>(null);
 
   function fill(s: AppSettings) {
     setForm({
@@ -37,14 +42,29 @@ export function GeneralSection() {
     loadSettings()
       .then(fill)
       .catch((e) => setStatus({ ok: false, text: String(e) }));
+    loadBackupState().then(setBackup).catch(() => {});
+    autostartEnabled().then(setAutostart).catch(() => setAutostart(null));
   }, []);
+
+  async function toggleAutostart(on: boolean) {
+    try {
+      await (on ? enableAutostart() : disableAutostart());
+      setAutostart(await autostartEnabled());
+    } catch (e) {
+      setStatus({ ok: false, text: `Autostart gagal: ${String(e)}` });
+    }
+  }
 
   async function save() {
     try {
-      const next = normalizeSettings({ ...form, backupDir });
+      // Baca ulang supaya setting dari section lain (mis. sesi TA) tidak tertimpa.
+      const latest = await loadSettings();
+      const next = normalizeSettings({ ...latest, ...form, backupDir });
       await saveSettings(next);
       fill(next); // tampilkan nilai setelah dijepit ke batas
       setStatus({ ok: true, text: "Tersimpan." });
+      // Folder backup baru langsung dicoba (kalau hari ini belum di-backup).
+      if (next.backupDir) setBackup((await runDailyBackup()) ?? undefined);
     } catch (e) {
       setStatus({ ok: false, text: String(e) });
     }
@@ -80,7 +100,7 @@ export function GeneralSection() {
           ))}
         </div>
         <div className="space-y-1 text-sm">
-          <span className="block text-xs text-muted-foreground">Folder backup database (harian, dipakai di P1.11)</span>
+          <span className="block text-xs text-muted-foreground">Folder backup database (harian, mis. folder OneDrive)</span>
           <div className="flex items-center gap-2">
             <span className="min-w-0 flex-1 truncate rounded-md border px-2 py-1.5 text-sm">
               {backupDir ?? <span className="text-muted-foreground">belum dipilih</span>}
@@ -91,6 +111,21 @@ export function GeneralSection() {
             )}
           </div>
         </div>
+        <p className="text-xs text-muted-foreground">
+          {backup?.lastAt
+            ? `Backup terakhir: ${formatRelative(backup.lastAt, nowIso())}. Disimpan ${BACKUP_KEEP} file terbaru.`
+            : "Belum ada backup."}
+          {backup?.error && <span className="block text-destructive">Backup gagal: {backup.error}</span>}
+        </p>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={autostart ?? false}
+            disabled={autostart === null}
+            onChange={(e) => void toggleAutostart(e.target.checked)}
+          />
+          Jalankan Dayboard saat Windows login
+        </label>
         <div className="flex items-center gap-3">
           <Button type="submit" size="sm">Simpan</Button>
           <StatusText status={status} />

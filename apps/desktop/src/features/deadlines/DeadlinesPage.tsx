@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { Check, ExternalLink, ListPlus, Play, RefreshCw, Undo2 } from "lucide-react";
+import { Check, ExternalLink, ListChecks, ListPlus, Play, RefreshCw, Undo2 } from "lucide-react";
 import { deadlineUrgency, urgencyLabel, type Urgency } from "@dayboard/shared";
 import { Page } from "@/components/Page";
 import { useNavigate } from "@/components/Nav";
@@ -14,7 +14,7 @@ import { filterDeadlines, groupByCourse, isChanged, isFinished, isNew } from "./
 import { listDeadlines, markAllSeen, promoteToTask, setDeadlineDone, type DeadlineListRow } from "./queries";
 import { useSync } from "@/components/SyncProvider";
 
-const URGENCY_STYLE: Record<Urgency, string> = {
+export const URGENCY_STYLE: Record<Urgency, string> = {
   overdue: "bg-destructive/15 text-destructive",
   today: "bg-red-500/15 text-red-600 dark:text-red-400",
   tomorrow: "bg-orange-500/15 text-orange-600 dark:text-orange-400",
@@ -61,7 +61,7 @@ export function DeadlinesPage() {
 
   const timerBusy = timer.state.kind === "focusing" || timer.state.kind === "paused";
   async function startFocus(d: DeadlineListRow) {
-    await timer.start({ lmsDeadlineId: d.id, label: d.title });
+    await timer.start({ lmsDeadlineId: d.id, taskId: d.task_id, label: d.title });
     navigate("timer");
   }
 
@@ -156,17 +156,25 @@ export function DeadlinesPage() {
                       >
                         <Play />
                       </Button>
-                      {/* Tetap dirender (invisible) supaya kolom tombol antar baris sejajar */}
-                      <Button
-                        size="icon-sm"
-                        variant="ghost"
-                        title="Jadikan task"
-                        className={cn(d.task_num !== null && "invisible")}
-                        disabled={d.task_num !== null}
-                        onClick={() => void act(() => promoteToTask(d, nowIso()), `"${d.title}" jadi task.`)}
-                      >
-                        <ListPlus />
-                      </Button>
+                      {d.task_id ? (
+                        <Button
+                          size="icon-sm"
+                          variant="ghost"
+                          title={`Buka Task #${d.task_num}`}
+                          onClick={() => navigate("tasks", { taskId: d.task_id! })}
+                        >
+                          <ListChecks />
+                        </Button>
+                      ) : (
+                        <Button
+                          size="icon-sm"
+                          variant="ghost"
+                          title="Jadikan task"
+                          onClick={() => void act(() => promoteToTask(d, nowIso()), `"${d.title}" jadi task.`)}
+                        >
+                          <ListPlus />
+                        </Button>
+                      )}
                       {d.done_at ? (
                         <Button
                           size="icon-sm"

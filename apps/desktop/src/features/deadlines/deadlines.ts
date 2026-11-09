@@ -34,3 +34,11 @@ export function groupByCourse(rows: DeadlineListRow[]): CourseGroup[] {
   }
   return [...groups.values()];
 }
+
+/** Untuk Today: belum selesai, belum lewat, due ≤ `days` hari ke depan, urut due terdekat. */
+export function upcomingDeadlines(rows: DeadlineListRow[], now: string, days = 7): DeadlineListRow[] {
+  const limit = Date.parse(now) + days * 24 * 60 * 60_000;
+  return filterDeadlines(rows, now, false)
+    .filter((d) => Date.parse(d.due_at) <= limit)
+    .sort((a, b) => a.due_at.localeCompare(b.due_at));
+}

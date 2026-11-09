@@ -21,6 +21,10 @@ export async function applyDbOp(o: DbOp): Promise<void> {
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
         [s.id, s.taskId, s.projectId, s.lmsDeadlineId, s.label, s.plannedMinutes, s.startedAt, s.pausedAt, s.pausedMs, s.lastTickAt],
       );
+      // Task yang difokuskan otomatis jadi "doing" (kecuali sudah selesai).
+      if (s.taskId) {
+        await execute("UPDATE tasks SET status = 'doing', updated_at = $2 WHERE id = $1 AND status <> 'done'", [s.taskId, s.startedAt]);
+      }
       return;
     }
     case "update": {

@@ -74,3 +74,15 @@ export function formatRelative(iso: string, nowIsoValue: string): string {
   }
   return formatDateTime(iso);
 }
+
+/** ISO UTC → nilai `<input type="datetime-local">` dalam WIB, mis. "2026-11-09T23:59". */
+export function toJakartaInput(iso: string): string {
+  return new Date(Date.parse(iso) + WIB_OFFSET_MS).toISOString().slice(0, 16);
+}
+
+/** Nilai `datetime-local` (dianggap WIB) → ISO UTC. String kosong/tidak valid → null. */
+export function fromJakartaInput(value: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return null;
+  const ms = Date.parse(`${value}:00.000Z`) - WIB_OFFSET_MS;
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
+}

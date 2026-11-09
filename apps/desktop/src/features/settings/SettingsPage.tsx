@@ -3,6 +3,7 @@ import { CoursesSection } from "./CoursesSection";
 import { GeneralSection } from "./GeneralSection";
 import { PinnedSection } from "./PinnedSection";
 import { SecretsSection } from "./SecretsSection";
+import { TaSection } from "./TaSection";
 
 export function SettingsPage() {
   return (
@@ -11,6 +12,7 @@ export function SettingsPage() {
         <SecretsSection />
         <GeneralSection />
         <PinnedSection />
+        <TaSection />
         <CoursesSection />
       </div>
     </Page>

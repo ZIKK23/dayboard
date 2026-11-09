@@ -1,13 +1,14 @@
 // Query deadline LMS untuk halaman Deadlines. SQL polos + parameter binding.
 import { execute, select, type LmsDeadlineRow } from "@/lib/db";
 
-export type DeadlineListRow = LmsDeadlineRow & { course_name: string | null; task_num: number | null };
+export type DeadlineListRow = LmsDeadlineRow & { course_name: string | null; task_num: number | null; task_id: string | null };
 
 /** Deadline yang masih ada di feed dengan due ≥ `since`, plus nomor task kalau sudah dipromosikan. */
 export function listDeadlines(since: string): Promise<DeadlineListRow[]> {
   return select<DeadlineListRow>(
     `SELECT d.*, c.name AS course_name,
-       (SELECT t.num FROM tasks t WHERE t.lms_deadline_id = d.id ORDER BY t.num LIMIT 1) AS task_num
+       (SELECT t.num FROM tasks t WHERE t.lms_deadline_id = d.id ORDER BY t.num LIMIT 1) AS task_num,
+       (SELECT t.id FROM tasks t WHERE t.lms_deadline_id = d.id ORDER BY t.num LIMIT 1) AS task_id
      FROM lms_deadlines d LEFT JOIN courses c ON c.code = d.course_code
      WHERE d.removed_at IS NULL AND d.due_at >= $1
      ORDER BY d.due_at`,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterDeadlines, groupByCourse, isChanged, isNew } from "./deadlines";
+import { filterDeadlines, groupByCourse, isChanged, isNew, upcomingDeadlines } from "./deadlines";
 import type { DeadlineListRow } from "./queries";
 
 const NOW = "2026-11-09T03:00:00.000Z";
@@ -22,6 +22,7 @@ const row = (over: Partial<DeadlineListRow>): DeadlineListRow => ({
   submitted: null,
   course_name: "Matkul A",
   task_num: null,
+  task_id: null,
   ...over,
 });
 
@@ -69,5 +70,19 @@ describe("groupByCourse", () => {
       ["Matkul A", ["a1", "a2"]],
       ["Tanpa matkul", ["x"]],
     ]);
+  });
+});
+
+describe("upcomingDeadlines", () => {
+  it("≤ 7 hari, belum lewat, belum selesai, urut due", () => {
+    const rows = [
+      row({ id: "h7", due_at: "2026-11-16T02:59:00.000Z" }),
+      row({ id: "h8", due_at: "2026-11-16T03:01:00.000Z" }),
+      row({ id: "besok", due_at: "2026-11-10T16:59:00.000Z" }),
+      row({ id: "lewat", due_at: "2026-11-09T02:00:00.000Z" }),
+      row({ id: "selesai", due_at: "2026-11-11T00:00:00.000Z", done_at: NOW }),
+      row({ id: "dikumpulkan", due_at: "2026-11-11T00:00:00.000Z", submitted: 1 }),
+    ];
+    expect(upcomingDeadlines(rows, NOW).map((d) => d.id)).toEqual(["besok", "h7"]);
   });
 });

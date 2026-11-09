@@ -2,8 +2,9 @@ import { useEffect, useState, type ComponentType } from "react";
 import { CalendarClock, ListTodo, Settings, Sun, Timer, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getDb } from "@/lib/db";
+import { runDailyBackup } from "@/lib/backup";
 import { LastUpdated } from "@/components/LastUpdated";
-import { NavProvider, type PageId } from "@/components/Nav";
+import { NavProvider, type NavTarget, type PageId } from "@/components/Nav";
 import { TodayPage } from "@/features/today/TodayPage";
 import { TimerPage } from "@/features/timer/TimerPage";
 import { TimerNavBadge } from "@/features/timer/TimerNavBadge";
@@ -35,12 +36,21 @@ function useSystemTheme() {
 
 export default function App() {
   const [page, setPage] = useState<PageId>("today");
+  const [target, setTarget] = useState<NavTarget>(null);
   const [dbError, setDbError] = useState<string | null>(null);
   useSystemTheme();
 
   // Buka DB sekali saat start supaya migration jalan sebelum halaman mana pun query.
   useEffect(() => {
     getDb().catch((e) => setDbError(String(e)));
+  }, []);
+
+  // Backup harian: dicek saat start lalu tiap 30 menit (untuk pergantian hari saat app terus terbuka).
+  useEffect(() => {
+    const tryBackup = () => void runDailyBackup().catch(() => {});
+    tryBackup();
+    const id = setInterval(tryBackup, 30 * 60_000);
+    return () => clearInterval(id);
   }, []);
 
   const Current = PAGES[page].component;
@@ -58,7 +68,10 @@ export default function App() {
                   <button
                     key={id}
                     type="button"
-                    onClick={() => setPage(id)}
+                    onClick={() => {
+                      setPage(id);
+                      setTarget(null);
+                    }}
                     aria-current={page === id ? "page" : undefined}
                     className={cn(
                       "flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors",
@@ -83,7 +96,15 @@ export default function App() {
             {dbError ? (
               <div className="p-6 text-sm text-destructive">Database gagal dibuka: {dbError}</div>
             ) : (
-              <NavProvider value={setPage}>
+              <NavProvider
+                value={{
+                  navigate: (p, t = null) => {
+                    setPage(p);
+                    setTarget(t);
+                  },
+                  target,
+                }}
+              >
                 <Current />
               </NavProvider>
             )}

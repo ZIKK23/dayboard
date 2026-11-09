@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDate, formatDateTime, formatRelative, formatTime, jakartaDateKey, jakartaDayRange, nowIso } from "./time";
+import { formatDate, formatDateTime, formatRelative, formatTime, fromJakartaInput, jakartaDateKey, jakartaDayRange, nowIso, toJakartaInput } from "./time";
 
 describe("nowIso", () => {
   it("mengembalikan ISO UTC dari Date yang diberikan", () => {
@@ -61,5 +61,16 @@ describe("formatRelative", () => {
   });
   it("lebih lama → tanggal lengkap", () => {
     expect(formatRelative("2026-11-06T02:00:00Z", now)).toBe("Jumat, 6 Nov 2026 09:00");
+  });
+});
+
+describe("toJakartaInput / fromJakartaInput", () => {
+  it("bolak-balik WIB", () => {
+    expect(toJakartaInput("2026-11-09T16:59:00.000Z")).toBe("2026-11-09T23:59");
+    expect(fromJakartaInput("2026-11-09T23:59")).toBe("2026-11-09T16:59:00.000Z");
+  });
+  it("kosong / rusak → null", () => {
+    expect(fromJakartaInput("")).toBeNull();
+    expect(fromJakartaInput("2026-11-09")).toBeNull();
   });
 });

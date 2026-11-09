@@ -64,3 +64,10 @@ describe("swapOrder", () => {
     expect(swapOrder(items, "z", "up")).toBeNull();
   });
 });
+
+describe("normalizeSettings: sesi TA", () => {
+  it("id kosong → null, id terisi dipertahankan", () => {
+    expect(normalizeSettings({ taPinnedId: "" }).taPinnedId).toBeNull();
+    expect(normalizeSettings({ taPinnedId: "p1", taProjectId: "j1" })).toMatchObject({ taPinnedId: "p1", taProjectId: "j1" });
+  });
+});

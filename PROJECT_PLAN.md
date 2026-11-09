@@ -44,6 +44,8 @@
 | D15 | **(P1.3) Scope `opener:allow-open-path` = `$HOME/**`**, bukan cuma folder TA. Path di luar folder user (mis. drive `D:`) belum bisa dibuka dari pinned paths. Google Drive for Desktop nggak terpasang, jadi folder bimbingan dipin sebagai URL web. | Pinned paths dipilih bebas oleh user, jadi scope statis per folder nggak praktis. `$HOME` sudah mencakup OneDrive (folder TA). Ini kompromi antara permission minimal dan kegunaan. |
 | D16 | **(P1.6) Aturan sync deadline LMS.** (1) Satu fetch memakai satu sumber: WS kalau token ada, iCal kalau token tidak ada atau WS gagal. (2) Baris iCal yang judul + due-nya sama dengan event WS **diadopsi** (source_uid diganti ke `ws:<id>`), jadi status selesai/dilihat ikut terbawa. Sync iCal tidak menyisipkan event yang sudah ada dari WS. (3) Event WS yang hilang dicek status submission hanya kalau due-nya masih dalam jendela 14 hari ke belakang; yang lebih lama dibiarkan. (4) `courses.name` dari WS hanya mengisi kalau masih kosong, jadi nama buatan user tidak ditimpa. | Mencegah deadline dobel saat sumber berganti, tanpa kehilangan status yang sudah diisi user. Jendela 14 hari sama dengan `timesortfrom` action events. |
 | D17 | **(P1.8) Cache `calendar_events` diganti per generasi, bukan transaksi.** Semua occurrence baru di-insert dengan `fetched_at` yang sama, lalu baris dengan `fetched_at` lain dihapus. Pembaca hanya membaca `fetched_at = MAX(fetched_at)`. Kalau fetch gagal di tengah, sisa generasi baru dibuang. Waktu floating (tanpa TZID) di feed Google dianggap WIB. | Plan menyebut "satu transaksi", tapi `BEGIN`/`COMMIT` dari JS tidak aman (D14). Dengan generasi, tampilan tidak pernah setengah ter-update dan cache lama tetap utuh saat offline. |
+| D18 | **(P1.9/P1.10) Status task & sesi TA.** Mulai fokus dengan `taskId` otomatis mengubah task jadi `doing` (kecuali sudah `done`), ditulis bersama insert sesi. Status tidak dikembalikan otomatis saat sesi selesai. File TA utama dan project TA disimpan di setting `app` (`taPinnedId`, `taProjectId`), dipilih di Settings → Sesi TA dari pinned path bertipe file. | Satu sumber kebenaran untuk "sedang dikerjakan" tanpa state tambahan. Pinned path sudah punya label/urutan, jadi tidak perlu tabel baru. |
+| D19 | **(P1.11) Backup harian.** JS menjalankan `VACUUM INTO <folder>\dayboard-YYYY-MM-DD.db` (tanggal WIB) sekali per hari (dicek saat start dan tiap 30 menit). Pemangkasan ke 7 file terbaru dilakukan command Rust `backup_prune` di `lib.rs`, yang hanya menghapus file dengan nama persis berpola backup. Status terakhir disimpan di setting `backup`. Autostart memakai `tauri-plugin-autostart` (registry Run milik user), di-toggle dari Settings. | Tanpa plugin `fs` (permission lebih sempit). `VACUUM INTO` aman dijalankan saat app terbuka. |
 
 ### 0.2 Review kritis v0.1 (yang diubah dan kenapa)
 
@@ -73,7 +75,7 @@ Status: **Terverifikasi** (sumber resmi atau data asli), **Perlu dicek** (belum 
 | Tauri opener `openPath(path)` membuka file dengan app default (Word desktop untuk `.docx`) | Terverifikasi | Butuh permission `opener:allow-open-path` + scope path di `capabilities`. Default permission set **tidak** mencakup `openPath`. Parameter `with` di Windows = nama program. Apakah `winword` jalan: **perlu dicek** (P0.3). |
 | Tauri notification di Windows | Terverifikasi | Hanya tampil sebagai app untuk build yang terinstall. Di dev tampil nama dan ikon PowerShell. Notifikasi terjadwal dari plugin di desktop: **perlu dicek**, jadi alarm dibuat sendiri di Rust (D9). |
 | tauri-plugin-sql + migrations | Terverifikasi | Migration didefinisikan di Rust (`Migration { version, description, sql, kind }`) lewat `add_migrations`, lalu dijalankan saat `Database.load()` atau preload. Butuh Rust ≥ 1.77.2 (repo GitHub menyebut ≥ 1.80; pakai stable terbaru). |
-| tauri-plugin-autostart di Windows | Perlu dicek | Plugin resmi mendukung Windows. Dites di P1.11 (opsional). |
+| tauri-plugin-autostart di Windows | Terverifikasi | Dites di P1.11: enable/disable menulis/menghapus entri HKCU Run untuk dayboard.exe. |
 | Secure storage | Terverifikasi | Stronghold masih ada di v2, tapi butuh password/derivasi key, jadi ribet untuk kasus ini. Dipilih crate `keyring` → Windows Credential Manager (D7). |
 | `backgroundThrottling` di Windows/WebView2 | Perlu dicek | Docs Tauri bertentangan. Changelog 2.3.0 menyebut WebKit saja. Nggak diandalkan (D9). |
 | Field export iCal Moodle | **Terverifikasi dari data asli** (`calendar.ics` di `lms-reminder`, Moodle 4.5 `2024100712.01`) | Field: `UID` (`<eventid>@lms.telkomuniversity.ac.id`), `SUMMARY`, `DESCRIPTION`, `CLASS`, `LAST-MODIFIED`, `DTSTAMP`, `DTSTART` = `DTEND`, `CATEGORIES`. **Tidak ada URL dan cmid.** Angka di UID adalah id event kalender, bukan cmid. `DTSTAMP` berubah tiap request. |
@@ -651,19 +653,19 @@ Hasil tiap task dicatat di `docs/spikes/<task>.md`. **Jangan tulis secret, token
   - Komponen agenda: hari ini dan besok, event all-day di atas.
   - *AC:* test Vitest dengan fixture P0.2 (kuliah mingguan, event all-day, occurrence yang dipindah, occurrence yang dihapus). Data asli cocok dengan tampilan Google Calendar untuk 7 hari ke depan.
 
-- [ ] **P1.9 Tasks minimal**
+- [x] **P1.9 Tasks minimal**: selesai 2026-11-09. Dites di build terinstall: CRUD project/task bertahan setelah restart, edit (project, prioritas, due WIB, catatan), "Mulai fokus" dari task mengubah status jadi `doing` (D18), promote deadline kedua kali membuka task yang sudah ada (disorot) tanpa duplikat.
   - CRUD project (nama, warna, arsip) dan task (judul, project, prioritas, status inbox/todo/doing/done, due, notes). Nomor `#num` otomatis.
   - "Jadikan task" dari deadline: `source = 'lms'`, `lms_deadline_id` terisi, judul dan due disalin.
   - Status `doing` di-set otomatis saat timer jalan dengan label task tersebut.
   - *AC:* CRUD bertahan setelah restart. Promote deadline membuat task tertaut tanpa duplikat (kalau di-promote dua kali, buka task yang sudah ada). Subtask/est_sessions belum tampil di UI.
 
-- [ ] **P1.10 Today view**
+- [x] **P1.10 Today view**: selesai 2026-11-09. Quick links, total fokus hari ini, deadline ≤ 7 hari, task prioritas, dan agenda dalam satu layar, dengan tombol Mulai fokus di deadline dan task. File TA utama dipilih di Settings → Sesi TA (D18). Dites: "Mulai sesi TA" membuka .docx TA di Word desktop dan memulai timer berlabel TA.
   - Agenda hari ini, deadline ≤ 7 hari, task prioritas (doing + prioritas 1 + due ≤ hari ini), quick links dari pinned paths, dan total fokus hari ini.
   - Tombol **Mulai fokus** di setiap item.
   - Tombol **Mulai sesi TA**: buka pinned file "TA utama" lalu mulai timer dengan label/project TA.
   - *AC:* dari satu layar, user bisa melihat deadline terdekat, membuka file TA di Word desktop dengan satu klik, dan memulai sesi fokus yang tertaut. Semua jalan tanpa internet kecuali fetch.
 
-- [ ] **P1.11 Build, backup, dogfood**
+- [ ] **P1.11 Build, backup, dogfood**: kode selesai 2026-11-09 (D19). Dites di build terinstall: backup harian `VACUUM INTO` valid (integrity ok), pemangkasan menyisakan 7 file dan tidak menyentuh file lain, toggle autostart menulis/menghapus entri registry Run. **Tinggal oleh user:** pin ke taskbar, pilih folder backup (OneDrive), aktifkan autostart kalau mau, dan dogfood 7 hari di `docs/dogfood.md`.
   - `pnpm tauri build`, install, dan pin ke taskbar.
   - Backup harian `VACUUM INTO` ke folder backup, simpan 7 file terakhir.
   - Opsional: `tauri-plugin-autostart`.
