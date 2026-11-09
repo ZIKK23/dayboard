@@ -39,7 +39,7 @@ export async function execute(sql: string, params: unknown[] = []): Promise<void
 
 // ---- Tipe baris (cermin 0001_init.sql). Waktu = ISO UTC string, boolean = 0 | 1. ----
 
-type Bool = 0 | 1;
+export type Bool = 0 | 1;
 
 export type ProjectRow = {
   id: string;

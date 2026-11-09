@@ -41,6 +41,9 @@
 | D12 | **Waktu disimpan sebagai TEXT ISO-8601 UTC**, ditampilkan dalam Asia/Jakarta. | Satu aturan, nggak ada bug timezone di query. |
 | D13 | **(P0.4) Command Rust: `secret_set`/`secret_status`/`secret_delete` + `fetch_ical(source)` + `moodle_ws(function, params)`.** Nggak ada `secret_get` untuk JS. Key secret di-whitelist di `secrets.rs`. Menggantikan rencana `secret_get` + `fetch_source` tunggal. | Kalau JS bisa membaca secret, tujuan D7 hilang. WS butuh POST dengan parameter per fungsi, beda dengan iCal yang cukup GET, jadi dua command lebih jelas daripada satu command generik. |
 | D14 | **(P1.1) Operasi yang harus atomik ditulis sebagai satu statement SQL**, bukan `BEGIN`/`COMMIT` dari JS. Contoh: `INSERT INTO tasks (..., num, ...) SELECT ..., COALESCE(MAX(num), 0) + 1, ... FROM tasks`. Kalau nanti butuh transaksi multi-statement, buat command Rust khusus. | `tauri-plugin-sql` memakai pool koneksi sqlx. `BEGIN` dari JS bisa jalan di koneksi berbeda dengan statement berikutnya, jadi transaksinya nggak dijamin. |
+| D15 | **(P1.3) Scope `opener:allow-open-path` = `$HOME/**`**, bukan cuma folder TA. Path di luar folder user (mis. drive `D:`) belum bisa dibuka dari pinned paths. Google Drive for Desktop nggak terpasang, jadi folder bimbingan dipin sebagai URL web. | Pinned paths dipilih bebas oleh user, jadi scope statis per folder nggak praktis. `$HOME` sudah mencakup OneDrive (folder TA). Ini kompromi antara permission minimal dan kegunaan. |
+| D16 | **(P1.6) Aturan sync deadline LMS.** (1) Satu fetch memakai satu sumber: WS kalau token ada, iCal kalau token tidak ada atau WS gagal. (2) Baris iCal yang judul + due-nya sama dengan event WS **diadopsi** (source_uid diganti ke `ws:<id>`), jadi status selesai/dilihat ikut terbawa. Sync iCal tidak menyisipkan event yang sudah ada dari WS. (3) Event WS yang hilang dicek status submission hanya kalau due-nya masih dalam jendela 14 hari ke belakang; yang lebih lama dibiarkan. (4) `courses.name` dari WS hanya mengisi kalau masih kosong, jadi nama buatan user tidak ditimpa. | Mencegah deadline dobel saat sumber berganti, tanpa kehilangan status yang sudah diisi user. Jendela 14 hari sama dengan `timesortfrom` action events. |
+| D17 | **(P1.8) Cache `calendar_events` diganti per generasi, bukan transaksi.** Semua occurrence baru di-insert dengan `fetched_at` yang sama, lalu baris dengan `fetched_at` lain dihapus. Pembaca hanya membaca `fetched_at = MAX(fetched_at)`. Kalau fetch gagal di tengah, sisa generasi baru dibuang. Waktu floating (tanpa TZID) di feed Google dianggap WIB. | Plan menyebut "satu transaksi", tapi `BEGIN`/`COMMIT` dari JS tidak aman (D14). Dengan generasi, tampilan tidak pernah setengah ter-update dan cache lama tetap utuh saat offline. |
 
 ### 0.2 Review kritis v0.1 (yang diubah dan kenapa)
 
@@ -599,32 +602,32 @@ Hasil tiap task dicatat di `docs/spikes/<task>.md`. **Jangan tulis secret, token
   - `lib/time.ts`: `nowIso()`, konversi ke Asia/Jakarta, dan format tanggal Indonesia.
   - *AC:* install bersih membuat `dayboard.db` di AppData dengan semua tabel. Restart nggak menjalankan ulang migration. Ada test Vitest untuk `time.ts`.
 
-- [ ] **P1.2 App shell**: kode selesai 2026-11-08 (Tailwind v4 + shadcn/ui radix, tema terang/gelap ikut Windows, panel spike pindah sementara ke Settings). Layout 1280×800 dan 1024×700 sudah dicek lewat screenshot. Tinggal dicek user: klik semua halaman.
+- [x] **P1.2 App shell**: selesai 2026-11-08 (Tailwind v4 + shadcn/ui radix, tema terang/gelap ikut Windows, panel spike pindah sementara ke Settings). Layout 1280×800 dan 1024×700 dicek lewat screenshot, navigasi dicek user.
   - Tailwind + shadcn/ui. Layout dengan sidebar: Today, Timer, Deadlines, Tasks, Settings. Navigasi berbasis state, tanpa router.
   - Komponen status kecil "update terakhir" (dibaca dari `fetch_log`).
   - *AC:* semua halaman bisa dibuka, tanpa error di console, dan tampilan rapi di ukuran window 1280×800 dan 1024×700.
 
-- [ ] **P1.3 Settings & secrets**
+- [x] **P1.3 Settings & secrets**: selesai 2026-11-08. Panel spike dihapus. SQLite dipindai: tidak ada URL/token. Persistensi setelah restart dan membuka pinned path dicek user di app terinstall.
   - Form secret: URL iCal LMS, secret iCal Google, token Moodle WS (opsional). Disimpan via `secret_set`, dan UI cuma menampilkan status "tersimpan" / "belum".
   - Form non-secret: durasi fokus/break, interval fetch, folder backup.
   - CRUD pinned paths (file/folder lewat `tauri-plugin-dialog`, URL lewat input teks), urutan bisa diubah.
   - Editor alias matkul (`courses`).
   - *AC:* semua setting bertahan setelah restart. Secret ada di Credential Manager dan **tidak ada** di SQLite, localStorage, atau log. Pinned path bisa dibuka dari Settings.
 
-- [ ] **P1.4 Timer core (logika murni + test)**
+- [x] **P1.4 Timer core (logika murni + test)**: selesai 2026-11-08. 25 test di `machine.test.ts`. Interupsi disimpan sebagai field `interruption` di state `focusing` (bukan state kelima); selama terisi, hanya `resolveInterruption` yang diproses. `tick` juga menyelesaikan sesi kalau target sudah lewat, dan `stop` setelah target dicatat `completed`.
   - `features/timer/machine.ts`: state `idle | focusing | paused | break`, aksi `start(label?)`, `pause`, `resume`, `stop`, `tick(now)`, `finish`, `resolveInterruption(choice)`.
   - Sisa waktu selalu dihitung dari timestamp, dan fungsi menerima `now` sebagai parameter supaya mudah dites.
   - Deteksi interupsi: `now − last_tick_at > 2 menit`.
   - *AC:* test Vitest untuk start→finish, pause/resume (`paused_ms` benar), stop lebih awal (durasi aktual), interupsi dengan tiga pilihan (cut/counted/lanjutkan sisa), transisi fokus→break→idle, dan break tidak menghasilkan record.
 
-- [ ] **P1.5 Timer runtime & UI**
+- [x] **P1.5 Timer runtime & UI**: selesai 2026-11-08. `timer.rs` sekarang juga emit event `alarm-fired` ke UI. State timer ada di `TimerProvider` (level App, tetap jalan saat pindah halaman), logika DB/alarm murni di `runtime.ts` + test. Label baru teks bebas; tautan ke task/deadline lewat `start({ taskId, lmsDeadlineId })` dipakai di P1.7/P1.9. Batas minimum durasi fokus diturunkan ke 1 menit supaya AC bisa dites. Dites di build terinstall: notifikasi fokus/istirahat tepat waktu (±2 detik) saat minimize dan saat window di depan; kill < 2 menit ter-recover; gap > 2 menit (disimulasikan dengan kill + mundurkan timestamp) memunculkan dialog dan ketiga pilihan menghasilkan `end_reason` benar; break tidak tercatat. Bug ditemukan dan diperbaiki: notifikasi fokus hilang kalau tick JS lebih cepat dari loop alarm Rust (alarm lama yang sudah jatuh tempo sekarang dibunyikan dulu sebelum diganti). **Sleep fisik laptop belum dites langsung.**
   - `timer.rs`: command `alarm_set(at, title, body)` / `alarm_cancel()`. Loop membandingkan jam sistem tiap 1 detik dan mengirim notifikasi saat target tercapai.
   - Persistensi sesi ke `focus_sessions` + heartbeat `last_tick_at` tiap 15 detik.
   - Saat app start/resume: cek sesi aktif, dan munculkan dialog interupsi kalau gap > 2 menit (default Potong).
   - UI: hitung mundur besar, pilih label (task/deadline/project/bebas, opsional), tombol pause/stop, dan otomatis lanjut ke break.
   - *AC (dites di build terinstall):* dengan durasi 1 menit dan window di-minimize, notifikasi muncul ±5 detik dari target. Laptop sleep di tengah sesi lalu bangun, dialog muncul dan tiap pilihan menghasilkan `end_reason` yang benar. App di-kill di tengah sesi lalu dibuka lagi, sesi ter-recover. Break tidak tercatat di DB.
 
-- [ ] **P1.6 Fetcher deadline LMS**
+- [ ] **P1.6 Fetcher deadline LMS**: kode selesai 2026-11-08 (D16). Dites dengan data asli di app terinstall: fetch WS saat startup dan tombol Refresh, 7 deadline + URL + nama matkul, tanpa duplikat, `fetch_log` tanpa URL/token. Halaman Deadlines sementara berupa daftar sederhana (dipercantik di P1.7). Tinggal dicek user: kondisi offline (data terakhir tetap tampil + error di `fetch_log`).
   - `fetch.rs`: `fetch_ical(source)` dan `moodle_ws(function, params)` membaca secret dari keyring dan mengembalikan body (D13). Error dikembalikan tanpa URL.
   - `lib/sources/lmsIcal.ts` (port `reminder.py`): parse dengan `ical.js`, strip `" is due"`, normalisasi waktu ke UTC, ambil `CATEGORIES` jadi `course_code`, auto-insert ke `courses` kalau belum ada.
   - Upsert ke `lms_deadlines`: event baru mengisi `first_seen_at`, due berubah mengisi `previous_due_at`, event yang hilang dari feed mengisi `removed_at`.
@@ -636,15 +639,15 @@ Hasil tiap task dicatat di `docs/spikes/<task>.md`. **Jangan tulis secret, token
   - Jadwal fetch: saat startup, saat resume dari sleep, tiap 60 menit, dan tombol refresh. Setiap percobaan dicatat di `fetch_log`.
   - *AC:* data asli tampil. Test Vitest dengan fixture `.ics` untuk event baru, due berubah, event hilang, dan strip judul. Saat offline, data terakhir tetap tampil dengan "update terakhir" dan error di `fetch_log` tanpa URL.
 
-- [ ] **P1.7 Deadlines view**
+- [x] **P1.7 Deadlines view**: selesai 2026-11-09. Urgensi di `packages/shared/src/deadlines.ts` (+ test batas hari WIB). Badge baru hilang setelah halaman ditinggalkan; due berubah mengosongkan `seen_at` supaya badge "berubah" muncul lagi; fetch pertama tidak menandai semua sebagai baru. Filter default menyembunyikan yang selesai/dikumpulkan/lewat (toggle "Tampilkan selesai & lewat", tempat tombol batal selesai). Semua tombol dites di data asli: buka di LMS (halaman tugas terbuka di Chrome), tandai/batal selesai, mulai fokus (sesi tertaut `lms_deadline_id`), jadikan task (`#num`, tidak dobel), dan badge berubah (disimulasikan).
   - List dikelompokkan per matkul (nama alias), urut berdasarkan due.
   - Badge urgensi (overdue / hari ini / H-1 / H-3 / minggu ini) di `packages/shared/deadlines.ts`, plus badge baru/berubah.
   - Tombol: **Buka di LMS** (`url` dari WS, atau `/calendar/view.php?view=day&time=<unix due>`), **Tandai selesai** (bisa di-undo), **Mulai fokus** (timer dengan label deadline), dan **Jadikan task**.
   - Filter: sembunyikan yang sudah selesai atau lewat.
   - *AC:* semua tombol jalan di data asli. Ada test Vitest untuk perhitungan badge urgensi (batas hari dalam WIB).
 
-- [ ] **P1.8 Agenda Google Calendar**
-  - `lib/sources/gcalIcal.ts`: fetch via `fetch_ical('gcal_ical')`, expand pakai `ical.js` (RRULE, EXDATE, RECURRENCE-ID) untuk rentang hari ini −1 s/d +14 hari dalam Asia/Jakarta, lalu ganti isi `calendar_events` dalam satu transaksi.
+- [x] **P1.8 Agenda Google Calendar**: selesai 2026-11-09. Expand di `lib/sources/gcalIcal.ts` lulus test fixture P0.2 (RRULE+TZID, EXDATE, RECURRENCE-ID, all-day, CANCELLED). Fetch jalan bareng LMS lewat `SyncProvider` (jadwal sama). Agenda tampil di halaman Today (hari ini + besok, toggle 7 hari). Dicek di build terinstall: 7 event minggu 9–15 Nov cocok dengan Google Calendar (judul, jam, lokasi).
+  - `lib/sources/gcalIcal.ts`: fetch via `fetch_ical('gcal_ical')`, expand pakai `ical.js` (RRULE, EXDATE, RECURRENCE-ID) untuk rentang hari ini −1 s/d +14 hari dalam Asia/Jakarta, lalu ganti isi `calendar_events` per generasi `fetched_at` (D17).
   - Komponen agenda: hari ini dan besok, event all-day di atas.
   - *AC:* test Vitest dengan fixture P0.2 (kuliah mingguan, event all-day, occurrence yang dipindah, occurrence yang dihapus). Data asli cocok dengan tampilan Google Calendar untuk 7 hari ke depan.
 

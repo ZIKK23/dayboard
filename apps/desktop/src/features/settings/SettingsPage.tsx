@@ -1,12 +1,17 @@
-import { Page, Placeholder } from "@/components/Page";
-import { SpikePanel } from "./SpikePanel";
+import { Page } from "@/components/Page";
+import { CoursesSection } from "./CoursesSection";
+import { GeneralSection } from "./GeneralSection";
+import { PinnedSection } from "./PinnedSection";
+import { SecretsSection } from "./SecretsSection";
 
 export function SettingsPage() {
   return (
     <Page title="Settings">
-      <div className="space-y-6">
-        <Placeholder task="P1.3">URL iCal, token WS, durasi fokus/break, pinned paths, dan alias mata kuliah.</Placeholder>
-        <SpikePanel />
+      <div className="mx-auto max-w-3xl space-y-6">
+        <SecretsSection />
+        <GeneralSection />
+        <PinnedSection />
+        <CoursesSection />
       </div>
     </Page>
   );

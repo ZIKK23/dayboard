@@ -9,11 +9,12 @@
     {
       "identifier": "opener:allow-open-path",
       "allow": [
-        { "path": "$HOME/OneDrive - Telkom University/TUGAS AKHIR" },
-        { "path": "$HOME/OneDrive - Telkom University/TUGAS AKHIR/**" }
+        { "path": "$HOME" },
+        { "path": "$HOME/**" }
       ]
     },
     "notification:default",
+    "dialog:allow-open",
     "sql:default",
     "sql:allow-execute"
   ]

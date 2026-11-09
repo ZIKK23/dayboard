@@ -1,14 +1,19 @@
 import { useEffect, useState } from "react";
 import { lastSuccessfulFetch, type FetchSource } from "@/lib/db";
 import { formatRelative, nowIso } from "@/lib/time";
+import { useSync } from "@/components/SyncProvider";
 
-const SOURCES: { source: FetchSource; label: string }[] = [
-  { source: "lms_ical", label: "LMS" },
-  { source: "gcal_ical", label: "Kalender" },
+// LMS sukses lewat WS maupun iCal fallback sama-sama dihitung.
+const SOURCES: { sources: FetchSource[]; label: string }[] = [
+  { sources: ["lms_ws", "lms_ical"], label: "LMS" },
+  { sources: ["gcal_ical"], label: "Kalender" },
 ];
+
+const latest = (values: (string | undefined)[]) => values.filter(Boolean).sort().pop();
 
 // Label "update terakhir" per sumber, dibaca dari fetch_log. Refresh tiap menit.
 export function LastUpdated() {
+  const { version } = useSync();
   const [rows, setRows] = useState<{ label: string; at?: string }[]>([]);
   const [now, setNow] = useState(nowIso());
 
@@ -17,7 +22,10 @@ export function LastUpdated() {
     async function load() {
       try {
         const result = await Promise.all(
-          SOURCES.map(async ({ source, label }) => ({ label, at: await lastSuccessfulFetch(source) })),
+          SOURCES.map(async ({ sources, label }) => ({
+            label,
+            at: latest(await Promise.all(sources.map(lastSuccessfulFetch))),
+          })),
         );
         if (alive) {
           setRows(result);
@@ -33,7 +41,7 @@ export function LastUpdated() {
       alive = false;
       clearInterval(id);
     };
-  }, []);
+  }, [version]);
 
   return (
     <dl className="space-y-0.5 text-xs text-muted-foreground">

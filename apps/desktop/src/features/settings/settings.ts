@@ -1,0 +1,84 @@
+// Logika murni Settings (tanpa I/O): nilai default, normalisasi, validasi pinned path, urutan.
+
+export type AppSettings = {
+  focusMinutes: number;
+  breakMinutes: number;
+  fetchIntervalMinutes: number;
+  backupDir: string | null;
+};
+
+export const DEFAULT_SETTINGS: AppSettings = {
+  focusMinutes: 45,
+  breakMinutes: 15,
+  fetchIntervalMinutes: 60,
+  backupDir: null,
+};
+
+export const SETTING_LIMITS = {
+  focusMinutes: { min: 1, max: 180 },
+  breakMinutes: { min: 1, max: 60 },
+  fetchIntervalMinutes: { min: 15, max: 360 },
+} as const;
+
+function clampInt(value: unknown, fallback: number, { min, max }: { min: number; max: number }): number {
+  const n = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, Math.round(n)));
+}
+
+/** Gabungkan nilai tersimpan (bisa rusak/kurang) dengan default, dan jepit ke batas wajar. */
+export function normalizeSettings(raw: unknown): AppSettings {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const backup = typeof r.backupDir === "string" && r.backupDir.trim() ? r.backupDir.trim() : null;
+  return {
+    focusMinutes: clampInt(r.focusMinutes, DEFAULT_SETTINGS.focusMinutes, SETTING_LIMITS.focusMinutes),
+    breakMinutes: clampInt(r.breakMinutes, DEFAULT_SETTINGS.breakMinutes, SETTING_LIMITS.breakMinutes),
+    fetchIntervalMinutes: clampInt(
+      r.fetchIntervalMinutes,
+      DEFAULT_SETTINGS.fetchIntervalMinutes,
+      SETTING_LIMITS.fetchIntervalMinutes,
+    ),
+    backupDir: backup,
+  };
+}
+
+export type PinnedKind = "file" | "folder" | "url";
+
+export type PinnedInput = { label: string; kind: PinnedKind; value: string };
+
+/** Pesan error (bahasa Indonesia) atau null kalau valid. */
+export function validatePinned({ label, kind, value }: PinnedInput): string | null {
+  if (!label.trim()) return "Label wajib diisi.";
+  const v = value.trim();
+  if (!v) return kind === "url" ? "URL wajib diisi." : "Pilih file atau folder dulu.";
+  if (kind === "url") {
+    try {
+      const u = new URL(v);
+      if (u.protocol !== "https:" && u.protocol !== "http:") return "URL harus diawali http:// atau https://.";
+    } catch {
+      return "URL tidak valid.";
+    }
+    return null;
+  }
+  // Path Windows absolut: C:\... atau \\server\share
+  if (!/^[a-zA-Z]:[\\/]/.test(v) && !v.startsWith("\\\\")) return "Path harus absolut, mis. C:\\Users\\...";
+  return null;
+}
+
+/**
+ * Tukar urutan item dengan tetangganya. `items` sudah terurut menurut sort_order.
+ * Mengembalikan dua baris dengan sort_order yang sudah ditukar, atau null di ujung daftar.
+ */
+export function swapOrder<T extends { id: string; sort_order: number }>(
+  items: T[],
+  id: string,
+  direction: "up" | "down",
+): [{ id: string; sort_order: number }, { id: string; sort_order: number }] | null {
+  const i = items.findIndex((it) => it.id === id);
+  const j = direction === "up" ? i - 1 : i + 1;
+  if (i < 0 || j < 0 || j >= items.length) return null;
+  return [
+    { id: items[i].id, sort_order: items[j].sort_order },
+    { id: items[j].id, sort_order: items[i].sort_order },
+  ];
+}

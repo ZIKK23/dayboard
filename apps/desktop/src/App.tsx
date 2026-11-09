@@ -3,8 +3,12 @@ import { CalendarClock, ListTodo, Settings, Sun, Timer, type LucideIcon } from "
 import { cn } from "@/lib/utils";
 import { getDb } from "@/lib/db";
 import { LastUpdated } from "@/components/LastUpdated";
+import { NavProvider, type PageId } from "@/components/Nav";
 import { TodayPage } from "@/features/today/TodayPage";
 import { TimerPage } from "@/features/timer/TimerPage";
+import { TimerNavBadge } from "@/features/timer/TimerNavBadge";
+import { TimerProvider } from "@/features/timer/TimerProvider";
+import { SyncProvider } from "@/components/SyncProvider";
 import { DeadlinesPage } from "@/features/deadlines/DeadlinesPage";
 import { TasksPage } from "@/features/tasks/TasksPage";
 import { SettingsPage } from "@/features/settings/SettingsPage";
@@ -16,9 +20,7 @@ const PAGES = {
   deadlines: { label: "Deadlines", icon: CalendarClock, component: DeadlinesPage },
   tasks: { label: "Tasks", icon: ListTodo, component: TasksPage },
   settings: { label: "Settings", icon: Settings, component: SettingsPage },
-} satisfies Record<string, { label: string; icon: LucideIcon; component: ComponentType }>;
-
-type PageId = keyof typeof PAGES;
+} satisfies Record<PageId, { label: string; icon: LucideIcon; component: ComponentType }>;
 
 // Tema ikut setting Windows (terang/gelap).
 function useSystemTheme() {
@@ -44,43 +46,50 @@ export default function App() {
   const Current = PAGES[page].component;
 
   return (
-    <div className="flex h-screen overflow-hidden">
-      <aside className="flex w-52 shrink-0 flex-col border-r bg-sidebar text-sidebar-foreground">
-        <div className="flex h-14 items-center px-4 text-base font-semibold">Dayboard</div>
-        <nav className="flex-1 space-y-1 px-2">
-          {(Object.keys(PAGES) as PageId[]).map((id) => {
-            const { label, icon: Icon } = PAGES[id];
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setPage(id)}
-                aria-current={page === id ? "page" : undefined}
-                className={cn(
-                  "flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors",
-                  page === id
-                    ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
-                    : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
-                )}
-              >
-                <Icon className="size-4" />
-                {label}
-              </button>
-            );
-          })}
-        </nav>
-        <div className="border-t p-4">
-          <p className="mb-1 text-xs font-medium">Update terakhir</p>
-          <LastUpdated />
+    <TimerProvider>
+      <SyncProvider>
+        <div className="flex h-screen overflow-hidden">
+          <aside className="flex w-52 shrink-0 flex-col border-r bg-sidebar text-sidebar-foreground">
+            <div className="flex h-14 items-center px-4 text-base font-semibold">Dayboard</div>
+            <nav className="flex-1 space-y-1 px-2">
+              {(Object.keys(PAGES) as PageId[]).map((id) => {
+                const { label, icon: Icon } = PAGES[id];
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setPage(id)}
+                    aria-current={page === id ? "page" : undefined}
+                    className={cn(
+                      "flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors",
+                      page === id
+                        ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
+                        : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
+                    )}
+                  >
+                    <Icon className="size-4" />
+                    {label}
+                    {id === "timer" && <TimerNavBadge />}
+                  </button>
+                );
+              })}
+            </nav>
+            <div className="border-t p-4">
+              <p className="mb-1 text-xs font-medium">Update terakhir</p>
+              <LastUpdated />
+            </div>
+          </aside>
+          <main className="min-w-0 flex-1">
+            {dbError ? (
+              <div className="p-6 text-sm text-destructive">Database gagal dibuka: {dbError}</div>
+            ) : (
+              <NavProvider value={setPage}>
+                <Current />
+              </NavProvider>
+            )}
+          </main>
         </div>
-      </aside>
-      <main className="min-w-0 flex-1">
-        {dbError ? (
-          <div className="p-6 text-sm text-destructive">Database gagal dibuka: {dbError}</div>
-        ) : (
-          <Current />
-        )}
-      </main>
-    </div>
+      </SyncProvider>
+    </TimerProvider>
   );
 }
