@@ -81,6 +81,8 @@
 }
 
 .dark {
+    /* Kontrol native (dropdown <select>, date picker) ikut tema gelap */
+    color-scheme: dark;
     --background: oklch(0.145 0 0);
     --foreground: oklch(0.985 0 0);
     --card: oklch(0.205 0 0);
@@ -120,5 +122,9 @@
     }
   body {
     @apply bg-background text-foreground;
+    }
+  /* Popup <select> di WebView2 tidak ikut tema; warnai option secara eksplisit */
+  option {
+    @apply bg-popover text-popover-foreground;
     }
 }

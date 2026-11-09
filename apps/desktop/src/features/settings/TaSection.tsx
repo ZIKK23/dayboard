@@ -7,7 +7,7 @@ import { listPinned, loadSettings, saveSettings } from "./queries";
 import { Section, StatusText } from "./Section";
 
 /** Pilih file TA utama (dari Quick access) dan project untuk tombol "Mulai sesi TA" di Today. */
-export function TaSection() {
+export function TaSection({ pinnedVersion = 0 }: { pinnedVersion?: number }) {
   const [files, setFiles] = useState<PinnedPathRow[]>([]);
   const [projects, setProjects] = useState<ProjectRow[]>([]);
   const [pinnedId, setPinnedId] = useState<string | null>(null);
@@ -24,9 +24,10 @@ export function TaSection() {
       })
       .catch((e) => setStatus({ ok: false, text: String(e) }));
 
+  // Muat ulang saat daftar Quick access berubah di halaman yang sama.
   useEffect(() => {
     void reload();
-  }, []);
+  }, [pinnedVersion]);
 
   async function save(patch: { taPinnedId?: string | null; taProjectId?: string | null }) {
     try {

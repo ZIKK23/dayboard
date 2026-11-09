@@ -16,7 +16,8 @@ export function openPinned(p: Pick<PinnedPathRow, "kind" | "value">): Promise<vo
   return p.kind === "url" ? openUrl(p.value) : openPath(p.value);
 }
 
-export function PinnedSection() {
+/** `onChanged` dipanggil setelah daftar berubah (dipakai section Sesi TA). */
+export function PinnedSection({ onChanged }: { onChanged?: () => void }) {
   const [items, setItems] = useState<PinnedPathRow[]>([]);
   const [label, setLabel] = useState("");
   const [kind, setKind] = useState<PinnedKind>("file");
@@ -25,7 +26,10 @@ export function PinnedSection() {
 
   const reload = () =>
     listPinned()
-      .then(setItems)
+      .then((rows) => {
+        setItems(rows);
+        onChanged?.();
+      })
       .catch((e) => setStatus({ ok: false, text: String(e) }));
 
   useEffect(() => {
