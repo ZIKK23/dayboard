@@ -1,4 +1,5 @@
-// Worker "dayboard-bot" (Phase 2). Isi cron menyusul di task P2 berikutnya.
+// Worker "dayboard-bot" (Phase 2): endpoint sync desktop, webhook Telegram, cron */15.
+import { runCron, telegramSender } from "./cron";
 import { ackInbox, getInbox } from "./inbox";
 import { isAuthorized, json } from "./http";
 import { putSnapshot } from "./snapshot";
@@ -59,7 +60,12 @@ export default {
     return json({ error: "not_found" }, 404);
   },
 
-  async scheduled(_controller, _env, _ctx): Promise<void> {
-    // Cron */15: brief pagi, reminder deadline, peringatan basi (task P2 cron).
+  async scheduled(controller, env, ctx): Promise<void> {
+    // Pakai waktu jadwal (bukan waktu eksekusi) supaya pemanggilan yang telat tetap masuk jendela brief.
+    ctx.waitUntil(
+      runCron(env.DB, telegramSender(env), new Date(controller.scheduledTime).toISOString()).catch((e) =>
+        console.error("cron gagal", e instanceof Error ? e.name : typeof e),
+      ),
+    );
   },
 } satisfies ExportedHandler<Env>;

@@ -3,6 +3,7 @@
 // Telegram dan TG_TOKEN tidak dipakai di sini.
 import { clipText, escapeHtml, formatDeadlineList, formatToday } from "@dayboard/shared";
 import { json, readJson, secretEquals } from "./http";
+import { pendingAdds } from "./inbox";
 import { readSnapshot } from "./snapshot";
 
 export interface TelegramEnv {
@@ -36,20 +37,6 @@ const reply = (chatId: number | string, text: string) =>
 
 /** Respons kosong 200: Telegram tidak mengulang kiriman, dan tidak ada apa pun yang dibalas. */
 const ignore = () => new Response(null, { status: 200 });
-
-async function pendingAdds(db: D1Database): Promise<string[]> {
-  const { results } = await db
-    .prepare("SELECT payload FROM inbox_commands WHERE type = 'add' AND acked_at IS NULL ORDER BY created_at")
-    .all<{ payload: string }>();
-  return results.flatMap((r) => {
-    try {
-      const title = (JSON.parse(r.payload) as { title?: unknown }).title;
-      return typeof title === "string" ? [title] : [];
-    } catch {
-      return [];
-    }
-  });
-}
 
 export async function handleTelegram(request: Request, env: TelegramEnv, now: string): Promise<Response> {
   const secret = request.headers.get("x-telegram-bot-api-secret-token") ?? "";

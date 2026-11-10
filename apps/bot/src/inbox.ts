@@ -43,3 +43,18 @@ export async function ackInbox(request: Request, db: D1Database, now: string): P
   ]);
   return json({ acked: update?.meta.changes ?? 0 });
 }
+
+/** Judul /add yang belum diterapkan desktop (tampil di /today & brief sebagai inbox belum sinkron). */
+export async function pendingAdds(db: D1Database): Promise<string[]> {
+  const { results } = await db
+    .prepare("SELECT payload FROM inbox_commands WHERE type = 'add' AND acked_at IS NULL ORDER BY created_at")
+    .all<{ payload: string }>();
+  return results.flatMap((r) => {
+    try {
+      const title = (JSON.parse(r.payload) as { title?: unknown }).title;
+      return typeof title === "string" ? [title] : [];
+    } catch {
+      return [];
+    }
+  });
+}
