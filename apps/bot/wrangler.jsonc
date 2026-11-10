@@ -5,7 +5,9 @@
   "name": "dayboard-bot",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-01",
-  "observability": { "enabled": true },
+  // Invocation log mati: log request bisa menyimpan header kustom (X-Telegram-Bot-Api-Secret-Token)
+  // apa adanya. console.error kita sendiri (tipe error saja) tetap tercatat.
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
   "d1_databases": [
     {
       "binding": "DB",

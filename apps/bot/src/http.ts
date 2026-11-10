@@ -6,16 +6,21 @@ export const json = (body: unknown, status = 200) =>
 const sha256 = async (s: string) => new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
 
 /**
- * Cek header `Authorization: Bearer <DEVICE_TOKEN>`. Dibandingkan lewat hash SHA-256 + XOR
- * supaya waktunya konstan (tidak bocorkan berapa karakter yang cocok). Token kosong selalu ditolak.
+ * Bandingkan secret lewat hash SHA-256 + XOR supaya waktunya konstan (tidak bocorkan berapa
+ * karakter yang cocok). Secret yang belum dipasang (kosong) selalu ditolak.
  */
-export async function isAuthorized(request: Request, deviceToken: string | undefined): Promise<boolean> {
-  const header = request.headers.get("authorization") ?? "";
-  if (!deviceToken || !header.startsWith("Bearer ")) return false;
-  const [a, b] = await Promise.all([sha256(header.slice(7).trim()), sha256(deviceToken)]);
+export async function secretEquals(given: string, expected: string | undefined): Promise<boolean> {
+  if (!expected) return false;
+  const [a, b] = await Promise.all([sha256(given), sha256(expected)]);
   let diff = 0;
   for (let i = 0; i < a.length; i++) diff |= a[i]! ^ b[i]!;
   return diff === 0;
+}
+
+/** Cek header `Authorization: Bearer <DEVICE_TOKEN>`. */
+export async function isAuthorized(request: Request, deviceToken: string | undefined): Promise<boolean> {
+  const header = request.headers.get("authorization") ?? "";
+  return header.startsWith("Bearer ") && secretEquals(header.slice(7).trim(), deviceToken);
 }
 
 /** Baca body JSON dengan batas ukuran. `undefined` kalau rusak/kebesaran. */

@@ -79,7 +79,7 @@ const isIso = (v: unknown): v is string => typeof v === "string" && ISO_UTC.test
 /** Normalisasi teks sebelum dikirim: kosong → null, dipotong ke MAX_TEXT. */
 export function clipText(v: string | null | undefined): string | null {
   const t = v?.trim();
-  return t ? t.slice(0, MAX_TEXT) : null;
+  return t ? Array.from(t).slice(0, MAX_TEXT).join("") : null;
 }
 const isList = (v: unknown): v is unknown[] => Array.isArray(v) && v.length <= MAX_ITEMS;
 

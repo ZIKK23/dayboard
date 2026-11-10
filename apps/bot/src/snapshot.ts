@@ -1,6 +1,6 @@
 // PUT /snapshot: desktop mengirim salinan ringkas, Worker MENGGANTI tiap kind utuh (D6).
 // Diff tugas baru/deadline berubah menyusul di task P2 "Deteksi tugas baru".
-import { parseSnapshotPush, type SnapshotKind } from "@dayboard/shared";
+import { parseSnapshotPush, type SnapshotKind, type SnapshotPush } from "@dayboard/shared";
 import { json, readJson } from "./http";
 
 export async function putSnapshot(request: Request, db: D1Database, now: string): Promise<Response> {
@@ -28,3 +28,26 @@ export async function putSnapshot(request: Request, db: D1Database, now: string)
   return json({ ok: true, pushedAt: now });
 }
 
+
+/** Baca snapshot tersimpan untuk balasan bot. Kind yang belum pernah di-push → kosong. */
+export async function readSnapshot(db: D1Database): Promise<{ data: SnapshotPush; pushedAt: string | null }> {
+  const { results } = await db
+    .prepare("SELECT kind, json, pushed_at FROM snapshot")
+    .all<{ kind: SnapshotKind; json: string; pushed_at: string }>();
+  const by = new Map(results.map((r) => [r.kind, r]));
+  const get = <T>(kind: SnapshotKind, fallback: T): T => {
+    const row = by.get(kind);
+    return row ? (JSON.parse(row.json) as T) : fallback;
+  };
+  const pushedAt = results.map((r) => r.pushed_at).sort().pop() ?? null;
+  return {
+    data: {
+      generatedAt: pushedAt ?? "",
+      deadlines: get("deadlines", []),
+      tasks: get("tasks", []),
+      agenda: get("agenda", []),
+      focusToday: get("focus_today", { minutes: 0 }),
+    },
+    pushedAt,
+  };
+}

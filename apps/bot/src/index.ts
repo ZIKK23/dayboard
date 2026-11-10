@@ -1,7 +1,8 @@
-// Worker "dayboard-bot" (Phase 2). Webhook Telegram dan isi cron menyusul di task P2 berikutnya.
+// Worker "dayboard-bot" (Phase 2). Isi cron menyusul di task P2 berikutnya.
 import { ackInbox, getInbox } from "./inbox";
 import { isAuthorized, json } from "./http";
 import { putSnapshot } from "./snapshot";
+import { handleTelegram } from "./telegram";
 
 export interface Env {
   DB: D1Database;
@@ -42,6 +43,16 @@ export default {
         // Log cuma tipe error, tanpa body request.
         console.error("device route gagal", e instanceof Error ? e.name : typeof e);
         return json({ error: "internal" }, 500);
+      }
+    }
+
+    if (request.method === "POST" && pathname === "/telegram") {
+      try {
+        return await handleTelegram(request, env, new Date().toISOString());
+      } catch (e) {
+        console.error("telegram gagal", e instanceof Error ? e.name : typeof e);
+        // Error sebelum chat terverifikasi (mis. body rusak). 200 supaya Telegram tidak mengulang.
+        return new Response(null, { status: 200 });
       }
     }
 
