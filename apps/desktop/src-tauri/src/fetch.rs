@@ -1,4 +1,4 @@
-//! Fetch ke sumber eksternal (iCal LMS, iCal Google, Moodle WS) dari sisi Rust.
+//! Fetch ke sumber eksternal (iCal LMS, iCal Google, Moodle WS, Worker bot) dari sisi Rust.
 //!
 //! Kenapa di Rust: (1) WebView memblokir request lintas origin (CORS),
 //! (2) secret tidak perlu lewat JS, (3) request keluar dari IP laptop sehingga lolos Cloudflare LMS.
@@ -92,6 +92,35 @@ pub async fn moodle_ws(function: String, params: HashMap<String, String>) -> Res
         }
     }
     Ok(body)
+}
+
+/// Request ke Worker bot (sync Phase 2). Hanya 3 endpoint yang diizinkan; URL Worker dan
+/// `device_token` dibaca dari Credential Manager, jadi JS cuma memilih endpoint + body.
+/// Mengembalikan body respons (JSON) sebagai string.
+#[tauri::command]
+pub async fn worker_request(method: String, path: String, body: Option<String>) -> Result<String, String> {
+    let m = match (method.as_str(), path.as_str()) {
+        ("GET", "/inbox") => reqwest::Method::GET,
+        ("POST", "/inbox/ack") => reqwest::Method::POST,
+        ("PUT", "/snapshot") => reqwest::Method::PUT,
+        _ => return Err("endpoint Worker tidak diizinkan".into()),
+    };
+    let base = secrets::read("worker_url")?.ok_or("URL Worker belum diisi")?;
+    let token = secrets::read("device_token")?.ok_or("device token belum diisi")?;
+    let base = base.trim().trim_end_matches('/');
+    if !base.starts_with("https://") {
+        return Err("URL Worker harus https".into());
+    }
+    let mut req = client()?.request(m, format!("{base}{path}")).bearer_auth(token.trim());
+    if let Some(b) = body {
+        req = req.header(reqwest::header::CONTENT_TYPE, "application/json").body(b);
+    }
+    let resp = req.send().await.map_err(|e| describe(&e))?;
+    let status = resp.status();
+    if !status.is_success() {
+        return Err(format!("HTTP {}", status.as_u16()));
+    }
+    resp.text().await.map_err(|e| describe(&e))
 }
 
 #[cfg(test)]

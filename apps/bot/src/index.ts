@@ -1,4 +1,7 @@
-// Worker "dayboard-bot" (Phase 2). Endpoint snapshot/inbox/telegram dan isi cron menyusul di task P2 berikutnya.
+// Worker "dayboard-bot" (Phase 2). Webhook Telegram dan isi cron menyusul di task P2 berikutnya.
+import { ackInbox, getInbox } from "./inbox";
+import { isAuthorized, json } from "./http";
+import { putSnapshot } from "./snapshot";
 
 export interface Env {
   DB: D1Database;
@@ -9,8 +12,12 @@ export interface Env {
   TG_WEBHOOK_SECRET: string;
 }
 
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+/** Endpoint khusus desktop (Bearer DEVICE_TOKEN). */
+const DEVICE_ROUTES: Record<string, (req: Request, env: Env, now: string) => Promise<Response>> = {
+  "PUT /snapshot": (req, env, now) => putSnapshot(req, env.DB, now),
+  "GET /inbox": (_req, env) => getInbox(env.DB),
+  "POST /inbox/ack": (req, env, now) => ackInbox(req, env.DB, now),
+};
 
 export default {
   async fetch(request, env): Promise<Response> {
@@ -23,6 +30,18 @@ export default {
         return json({ ok: true });
       } catch {
         return json({ ok: false, error: "db" }, 500);
+      }
+    }
+
+    const route = DEVICE_ROUTES[`${request.method} ${pathname}`];
+    if (route) {
+      if (!(await isAuthorized(request, env.DEVICE_TOKEN))) return json({ error: "unauthorized" }, 401);
+      try {
+        return await route(request, env, new Date().toISOString());
+      } catch (e) {
+        // Log cuma tipe error, tanpa body request.
+        console.error("device route gagal", e instanceof Error ? e.name : typeof e);
+        return json({ error: "internal" }, 500);
       }
     }
 

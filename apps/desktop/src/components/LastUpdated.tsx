@@ -7,6 +7,7 @@ import { useSync } from "@/components/SyncProvider";
 const SOURCES: { sources: FetchSource[]; label: string }[] = [
   { sources: ["lms_ws", "lms_ical"], label: "LMS" },
   { sources: ["gcal_ical"], label: "Kalender" },
+  { sources: ["sync"], label: "Bot" },
 ];
 
 const latest = (values: (string | undefined)[]) => values.filter(Boolean).sort().pop();

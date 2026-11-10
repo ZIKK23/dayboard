@@ -6,10 +6,11 @@ import { LastUpdated } from "./LastUpdated";
 
 /** Tombol sync bulat di top bar + popover kecil "update terakhir" per sumber. */
 export function SyncStatus() {
-  const { running, lms, calendar, refresh } = useSync();
+  const { running, lms, calendar, bot, refresh } = useSync();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  const failed = (lms && !lms.ok) || (calendar && !calendar.ok);
+  const botFailed = bot && !bot.ok && !bot.skipped;
+  const failed = (lms && !lms.ok) || (calendar && !calendar.ok) || botFailed;
 
   // Tutup popover saat klik di luar.
   useEffect(() => {
@@ -40,6 +41,7 @@ export function SyncStatus() {
             <div className="mt-2 space-y-0.5 text-xs text-amber-700">
               {lms && !lms.ok && <p>LMS gagal: {lms.error}</p>}
               {calendar && !calendar.ok && <p>Kalender gagal: {calendar.error}</p>}
+              {botFailed && <p>Sync bot gagal: {bot.error}</p>}
               <p className="text-muted-foreground">Menampilkan data terakhir.</p>
             </div>
           )}

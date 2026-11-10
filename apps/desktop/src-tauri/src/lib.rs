@@ -72,6 +72,7 @@ pub fn run() {
             secrets::secret_delete,
             fetch::fetch_ical,
             fetch::moodle_ws,
+            fetch::worker_request,
             timer::alarm_set,
             timer::alarm_cancel,
             backup_prune,

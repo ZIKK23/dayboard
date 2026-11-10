@@ -7,7 +7,9 @@ const SERVICE: &str = "com.dayboard.app";
 
 /// Daftar key yang diizinkan. Menolak key lain supaya JS tidak bisa
 /// memakai command ini untuk menyimpan sembarang data.
-pub const ALLOWED_KEYS: &[&str] = &["lms_ical_url", "gcal_ical_url", "moodle_ws_token", "device_token"];
+/// `worker_url` disimpan di sini juga (bukan karena rahasia): supaya tujuan `device_token` hanya
+/// ditentukan dari sisi Rust, JS tidak bisa mengarahkan token ke host lain.
+pub const ALLOWED_KEYS: &[&str] = &["lms_ical_url", "gcal_ical_url", "moodle_ws_token", "device_token", "worker_url"];
 
 fn entry(key: &str) -> Result<keyring::Entry, String> {
     if !ALLOWED_KEYS.contains(&key) {

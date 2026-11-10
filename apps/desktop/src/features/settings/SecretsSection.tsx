@@ -9,6 +9,15 @@ import { Section, StatusText } from "./Section";
 
 type Status = { ok: boolean; text: string } | null;
 
+// Tes Worker: GET /inbox tanpa efek samping (butuh URL + token dua-duanya).
+const workerTest = {
+  source: "sync" as const,
+  run: async () => {
+    await invoke<string>("worker_request", { method: "GET", path: "/inbox", body: null });
+    return "Worker terhubung";
+  },
+};
+
 // Tes koneksi lewat command Rust. Hasilnya dicatat di fetch_log (pesan error tanpa URL).
 const TESTS: Record<SecretKey, { source: FetchSource; run: () => Promise<string> }> = {
   lms_ical_url: {
@@ -32,6 +41,8 @@ const TESTS: Record<SecretKey, { source: FetchSource; run: () => Promise<string>
       return "token valid";
     },
   },
+  worker_url: workerTest,
+  device_token: workerTest,
 };
 
 function SecretRow({ secretKey, label, hint, optional }: { secretKey: SecretKey; label: string; hint: string; optional?: boolean }) {
