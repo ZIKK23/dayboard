@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentType } from "react";
-import { CalendarClock, CloudSun, LayoutDashboard, ListTodo, Settings, Timer, type LucideIcon } from "lucide-react";
+import { CalendarClock, LayoutDashboard, ListTodo, Settings, Timer, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getDb } from "@/lib/db";
 import { runDailyBackup } from "@/lib/backup";
@@ -11,6 +11,8 @@ import { TimerPage } from "@/features/timer/TimerPage";
 import { TimerNavBadge } from "@/features/timer/TimerNavBadge";
 import { TimerProvider } from "@/features/timer/TimerProvider";
 import { SyncProvider } from "@/components/SyncProvider";
+import { KalaAvatar } from "@/features/kala/Kala";
+import { KalaProvider } from "@/features/kala/KalaProvider";
 import { DeadlinesPage } from "@/features/deadlines/DeadlinesPage";
 import { TasksPage } from "@/features/tasks/TasksPage";
 import { SettingsPage } from "@/features/settings/SettingsPage";
@@ -60,13 +62,12 @@ export default function App() {
   return (
     <TimerProvider>
       <SyncProvider>
+        <KalaProvider>
         <SkyBackground period={period} />
         <div className="flex h-screen flex-col overflow-hidden">
           <header className="relative z-20 flex shrink-0 items-center gap-3 px-4 py-4 sm:px-6">
             <button type="button" onClick={() => go("today")} className="flex items-center gap-2 rounded-full pr-2" aria-label="Dayboard, ke Today">
-              <span className="grid size-11 place-items-center rounded-full bg-gradient-to-br from-sun to-amber-400 text-amber-950 shadow-md shadow-amber-300/40">
-                <CloudSun className="size-6" />
-              </span>
+              <KalaAvatar />
               <span className="hidden text-xl font-medium tracking-tight md:inline">Dayboard</span>
             </button>
 
@@ -125,6 +126,7 @@ export default function App() {
             )}
           </main>
         </div>
+        </KalaProvider>
       </SyncProvider>
     </TimerProvider>
   );

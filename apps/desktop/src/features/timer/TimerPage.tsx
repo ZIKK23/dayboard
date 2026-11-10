@@ -5,6 +5,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { IconBubble } from "@/components/IconBubble";
 import { Page } from "@/components/Page";
 import { ProgressRing } from "@/components/ProgressRing";
+import { Kala } from "@/features/kala/Kala";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { FocusEndReason, FocusSessionRow } from "@/lib/db";
@@ -70,12 +71,15 @@ export function TimerPage() {
           <span className={cn("mb-4 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium", status.cls)}>
             <StatusIcon className="size-4" /> {status.text}
           </span>
-          <ProgressRing value={state.kind === "idle" ? 0 : 1 - remaining / planned} size={260} stroke={18} label={`Timer ${status.text}`}>
-            <span className="flex flex-col items-center">
-              <span className="font-mono text-6xl font-light tabular-nums">{formatCountdown(remaining)}</span>
-              {sessionLabel && <span className="mt-1 max-w-44 truncate text-sm text-muted-foreground">{sessionLabel}</span>}
-            </span>
-          </ProgressRing>
+          <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-10">
+            <ProgressRing value={state.kind === "idle" ? 0 : 1 - remaining / planned} size={260} stroke={18} label={`Timer ${status.text}`}>
+              <span className="flex flex-col items-center">
+                <span className="font-mono text-6xl font-light tabular-nums">{formatCountdown(remaining)}</span>
+                {sessionLabel && <span className="mt-1 max-w-44 truncate text-sm text-muted-foreground">{sessionLabel}</span>}
+              </span>
+            </ProgressRing>
+            <Kala size="md" className="mt-8" />
+          </div>
 
           <div className="mt-6 flex w-full flex-wrap items-center justify-center gap-2">
             {(state.kind === "idle" || state.kind === "break") && (

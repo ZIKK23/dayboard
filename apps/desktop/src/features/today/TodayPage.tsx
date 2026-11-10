@@ -28,6 +28,7 @@ import { ChecklistCard } from "./ChecklistCard";
 import { FocusWeekCard } from "./FocusWeekCard";
 import { TimerRingCard } from "./TimerRingCard";
 import { WeekCalendarCard } from "./WeekCalendarCard";
+import { Kala } from "@/features/kala/Kala";
 import { deadlineBreakdown, formatHours, todayChecklist, weeklyFocus, type ChecklistItem } from "./stats";
 
 const KIND_ICON = { file: File, folder: Folder, url: Globe } as const;
@@ -121,11 +122,14 @@ export function TodayPage() {
       {/* Hero: sapaan + angka besar + pembagian deadline */}
       <section className="rise mb-6 space-y-6 pt-2">
         <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-6">
-          <div className="min-w-0">
-            <p className="mb-1 flex items-center gap-2 text-sm text-muted-foreground">
-              <PeriodIcon className="size-4 text-amber-500" /> {formatDate(now)}
-            </p>
-            <h1 className="text-4xl font-light tracking-tight sm:text-5xl">{greeting(period, settings.displayName)}</h1>
+          <div className="flex min-w-0 items-end gap-4 sm:gap-6">
+            <Kala world bubbleAt="right" />
+            <div className="min-w-0 pb-2">
+              <p className="mb-1 flex items-center gap-2 text-sm text-muted-foreground">
+                <PeriodIcon className="size-4 text-amber-500" /> {formatDate(now)}
+              </p>
+              <h1 className="text-4xl font-light tracking-tight sm:text-5xl">{greeting(period, settings.displayName)}</h1>
+            </div>
           </div>
           <div className="flex flex-wrap gap-x-10 gap-y-4">
             <StatNumber icon={Timer} tone="violet" value={weekTotal.value} unit={weekTotal.unit} label="Fokus minggu ini" onClick={() => navigate("timer")} />

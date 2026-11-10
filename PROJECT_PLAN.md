@@ -47,6 +47,7 @@
 | D18 | **(P1.9/P1.10) Status task & sesi TA.** Mulai fokus dengan `taskId` otomatis mengubah task jadi `doing` (kecuali sudah `done`), ditulis bersama insert sesi. Status tidak dikembalikan otomatis saat sesi selesai. File TA utama dan project TA disimpan di setting `app` (`taPinnedId`, `taProjectId`), dipilih di Settings → Sesi TA dari pinned path bertipe file. | Satu sumber kebenaran untuk "sedang dikerjakan" tanpa state tambahan. Pinned path sudah punya label/urutan, jadi tidak perlu tabel baru. |
 | D19 | **(P1.11) Backup harian.** JS menjalankan `VACUUM INTO <folder>\dayboard-YYYY-MM-DD.db` (tanggal WIB) sekali per hari (dicek saat start dan tiap 30 menit). Pemangkasan ke 7 file terbaru dilakukan command Rust `backup_prune` di `lib.rs`, yang hanya menghapus file dengan nama persis berpola backup. Status terakhir disimpan di setting `backup`. Autostart memakai `tauri-plugin-autostart` (registry Run milik user), di-toggle dari Settings. | Tanpa plugin `fs` (permission lebih sempit). `VACUUM INTO` aman dijalankan saat app terbuka. |
 | D20 | **(P1.12) UI refresh "Langit Cerah".** Tema terang saja (dark mode dihapus): gradien langit per periode WIB (pagi/siang/sore/malam), kartu kaca (`.glass`, backdrop-blur) + satu kartu navy, aksen kuning matahari, font Outfit di-bundle lokal (`@fontsource-variable/outfit`, supaya offline). Navigasi pindah dari sidebar ke pill di atas (ikon saja di bawah 1024px), `minWidth` window 720. Today jadi dashboard bento: sapaan + angka besar, bar deadline tersegmentasi, grafik fokus 7 hari, cincin timer + kontrol, checklist hari ini, kalender minggu. Setting baru di JSON `app`: `displayName` dan `dailyGoalMinutes` (default 180). Grafik fokus mingguan menarik sebagian Stats (5.7) ke Phase 1. Grafik dibuat sendiri (div/SVG), tanpa library chart. | Permintaan user: UI lebih fun, cerah (anti ngantuk), banyak ikon, responsif, efek glass; Today jadi tempat memantau semua progres. Tanpa perubahan skema DB/Rust. |
+| D21 | **(P1.13) Karakter "Kala", penjaga hari.** Nama "Kala" (Jawa kuno/Sanskerta: *waktu*) dipilih 2026-11-10, menggantikan nama kerja "Nexi" yang terasa generik. Robot bertudung + jubah, visor satu mata, emblem matahari terbit, gadget jam pasir hologram. Palet "Fajar": tudung krem `#F1E7D8`, armor navy `#0F1E36`, visor kuning `#FBBF24`, lapisan jubah oranye `#EA580C` (bukan ungu-cyan). Mood dari state app, dengan prioritas: fokus/jeda → sesi selesai (10 detik) → istirahat → sync gagal → deadline ≤ 24 jam → target harian → tidur (malam / idle > 30 menit) → idle. Gelembung penyemangat deterministik. "Dunia kecil": bintang = task selesai hari ini, awan gelap = deadline ≤ 7 hari. Gambar pose berupa SVG vektor yang digambar manual (2026-11-10, menggantikan rencana awal generate via AI) di `src/assets/kala/`; file PNG/WebP bernama sama tetap otomatis menggantikannya kalau nanti ditambahkan. Tampil di hero Today, halaman Timer, dan avatar nav. Logika murni di `features/kala/mood.ts`, tanpa dependency baru. | Permintaan user: app lebih hidup dengan karakter yang wajah/kegiatannya ikut fokus, istirahat, dan idle. Konsep dan cara pembuatan aset dipilih user. Tanpa perubahan skema DB/Rust. |
 | D21 | **(P2) Kontrak & sync bot.** Kontrak snapshot/inbox + validator ada di `packages/shared/src/types.ts` dan dipakai dua sisi; waktu wajib ISO UTC berakhiran `Z`, teks dipotong 500 karakter (`clipText`), satu item rusak → seluruh snapshot ditolak (400). Desktop memanggil Worker hanya lewat command Rust `worker_request` (3 endpoint di-whitelist, wajib https). **URL Worker disimpan di Credential Manager** (`worker_url`) walau bukan rahasia, supaya tujuan `device_token` tidak bisa diatur dari JS. Command `add` memakai id command sebagai id task, jadi penerapan ulang tidak menggandakan task walau tanpa transaksi (D14). Sync jalan setelah tiap fetch LMS/kalender dan minimal tiap 15 menit; perubahan task di desktop ikut terkirim paling lambat 15 menit (belum ada push per perubahan). Worker memangkas command inbox > 30 hari (sudah di-ack maupun yang tak pernah bisa diterapkan). |
 
 ### 0.2 Review kritis v0.1 (yang diubah dan kenapa)
@@ -167,6 +168,7 @@ Gua mahasiswa Sistem Informasi semester akhir yang lagi ngerjain TA. Kerjaan gua
 - Tombol **"Mulai sesi TA"**: membuka file TA utama dan langsung memulai timer dengan label TA.
 - Ringkasan total jam fokus hari ini, grafik fokus 7 hari, dan cincin progres terhadap target harian (D20).
 - Checklist hari ini (deadline hari ini/besok + task prioritas) dan kalender minggu (D20).
+- Karakter Kala di hero (mood mengikuti timer/deadline/sync, gelembung penyemangat, dunia kecil), juga di halaman Timer dan avatar nav (D21).
 - Indikator "update terakhir" untuk data LMS dan kalender.
 
 ### 5.2 Focus Timer (45/15)
@@ -676,6 +678,23 @@ Hasil tiap task dicatat di `docs/spikes/<task>.md`. **Jangan tulis secret, token
   - *AC:* Definition of Done MVP (section 14) terpenuhi.
 
 - [x] **P1.12 UI refresh "Langit Cerah"** (D20, di luar rencana awal atas permintaan user): selesai 2026-11-09. Dites di build terinstall pada lebar ±1280, 960, dan 720 px CSS (layar 150%): grid turun kolom, nav jadi ikon di bawah 1024, tanpa scroll horizontal; kalender minggu cocok dengan agenda; mulai/stop timer dari kartu Today sinkron dengan halaman Timer. Centang checklist belum dites dengan data asli (hari ini kosong).
+- [ ] **P1.13 Karakter Kala** (D21, di luar rencana awal atas permintaan user): logika mood + gelembung + dunia kecil sudah terpasang di Today, Timer, dan nav. 9 pose + kepala sudah digambar sebagai SVG vektor (2026-11-10) di `apps/desktop/src/assets/kala/`. Sisa:
+  - verifikasi di build terinstall: idle, focus, paused, done → idle sudah lulus (2026-11-10). break/goal/concern/sleep/error baru dicek lewat galeri + unit test, belum muncul di app;
+  - (opsional) ganti dengan gambar AI: taruh `.webp`/`.png` bernama sama, pakai template prompt di bawah.
+  - Stiker Telegram = usulan Phase 2+.
+  - Template prompt (sama di tiap generate, ganti `[POSE]`; pakai gambar pertama sebagai character reference):
+    > Chibi 2D game mascot "Kala", flat cel-shading, clean thick outline, full body, centered, transparent background, 1:1. A small hooded guardian robot: angular cream hood (#F1E7D8) with soft tan shading (#D6C3A5), dark navy armored body and face (#0F1E36), a single glowing sun-yellow visor over the right eye only (#FBBF24), a rising-sun emblem on the chest, cape with burnt-orange inner lining (#EA580C) and clock-tick notched hem, holding a small holographic hourglass gadget glowing yellow. Pose: [POSE]. Friendly, encouraging mood. No text, no purple, no neon cyan, no background.
+  - Isi `[POSE]`:
+    - idle: floating calmly, relaxed arms, visor shows a small dot
+    - focus: determined stance, hourglass raised and glowing, visor a narrow line
+    - paused: looking toward viewer, hand on hip, waiting
+    - break: sitting, hood down halfway, sipping from a holographic cup
+    - done: victory jump, fist up, small sparkles
+    - goal: proud stance, chest emblem shining bright like a sunrise
+    - concern: alert guarded stance, hourglass held like a shield
+    - sleep: curled up wrapped in cape, sleeping, small z's
+    - error: dizzy, visor shows an X, tangled cape
+    - head: head and hood only, visor glowing, icon
   - Tema terang + gradien langit per waktu, kartu kaca, font Outfit lokal, top pill nav, window fleksibel sampai 720px.
   - Today bento: sapaan, statistik besar, bar deadline, fokus 7 hari, cincin timer, checklist hari ini (centang langsung), kalender minggu (jadi daftar di layar sempit).
   - Restyle Timer, Deadlines, Tasks, Settings (nama panggilan + target fokus harian), dialog interupsi.
@@ -685,6 +704,10 @@ Hasil tiap task dicatat di `docs/spikes/<task>.md`. **Jangan tulis secret, token
 - [x] Worker `dayboard-bot` + D1 + migration `0001_init.sql` (section 8.2), secret via `wrangler secret put`.
   - 2026-11-10: scaffold `apps/bot` selesai (wrangler 4, `/health`, cron `*/15` kosong). Migration `0001_init.sql` ter-apply ke D1 lokal, dan `wrangler dev` + `GET /health` lulus. D1 remote `dayboard` (APAC) dibuat dan ter-migrate. Deploy lewat Cloudflare Workers Builds dari GitHub (root `apps/bot`, auto-deploy tiap push ke `main`). 4 secret (`DEVICE_TOKEN`, `TG_TOKEN`, `TG_CHAT_ID`, `TG_WEBHOOK_SECRET`) terpasang 2026-11-10, dan `GET /health` di workers.dev lulus.
 - [ ] Endpoint `PUT /snapshot`, `GET /inbox`, `POST /inbox/ack` dengan Bearer `DEVICE_TOKEN`, ditambah sync client di desktop (pull → apply → ack → push).
+  - 2026-11-10: kode selesai dan lulus tes lokal (`wrangler dev` + D1 lokal: 401 tanpa/dengan token salah, 400 body rusak, snapshot ter-upsert, inbox → ack idempoten).
+  - Kontrak + validator di `packages/shared/src/types.ts`.
+  - Desktop: command Rust `worker_request`, dengan URL Worker juga disimpan di Credential Manager (`worker_url`) supaya tujuan token hanya ditentukan Rust. Sync jalan setelah fetch LMS/kalender dan tiap 15 menit.
+  - Belum: deploy Worker (push ke `main`), isi URL + device token di Settings, lalu verifikasi end-to-end ke D1 remote.
   - 2026-11-10: kode selesai (D21). Endpoint lulus tes lokal (`wrangler dev` + D1 lokal): 401 tanpa/token salah, 400 body rusak, snapshot tersimpan, inbox → ack → hilang, ack ulang = 0. Desktop: `worker_request` (Rust), `botSync.ts`, `botSnapshot.ts` (+test), Settings "URL Worker bot" + "Device token bot". Review Fable diterapkan (ISO ketat, ukuran body dalam byte, prune command basi). **Belum:** deploy Worker (push ke `main`) dan tes end-to-end desktop ↔ Worker produksi.
 - [ ] Webhook `POST /telegram` (secret token header, whitelist chat id) dengan command `/today`, `/deadline`, `/add`.
 - [ ] Cron `*/15`: morning brief 06.30 WIB, reminder deadline (port `lms-reminder`), dan peringatan basi.
