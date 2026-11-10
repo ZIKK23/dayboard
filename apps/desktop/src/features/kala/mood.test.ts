@@ -5,7 +5,8 @@ import { focusProgress, kalaLine, kalaMood, urgentDeadline, worldState, type Kal
 
 // Rabu 11 Nov 2026 10:00 WIB (siang)
 const NOW = "2026-11-11T03:00:00.000Z";
-const NIGHT = "2026-11-11T14:00:00.000Z"; // 21:00 WIB
+const EVENING = "2026-11-11T14:00:00.000Z"; // 21:00 WIB, belum jam tidur
+const NIGHT = "2026-11-11T15:00:00.000Z"; // 22:00 WIB
 const ago = (ms: number) => new Date(Date.parse(NOW) - ms).toISOString();
 const later = (ms: number) => new Date(Date.parse(NOW) + ms).toISOString();
 const H = 60 * 60_000;
@@ -47,6 +48,14 @@ describe("kalaMood", () => {
     expect(kalaMood(base({ todayMinutes: 180 }))).toBe("goal");
     expect(kalaMood(base({ now: NIGHT, lastActivityAt: NIGHT }))).toBe("sleep");
     expect(kalaMood(base({ lastActivityAt: ago(31 * 60_000) }))).toBe("sleep");
+  });
+  it("jam tidur 22.00–04.00 WIB, bukan dari 18.00", () => {
+    expect(kalaMood(base({ now: EVENING, lastActivityAt: EVENING }))).toBe("idle");
+    expect(kalaMood(base({ now: "2026-11-11T14:59:00.000Z", lastActivityAt: "2026-11-11T14:59:00.000Z" }))).toBe("idle"); // 21:59
+    const t0330 = "2026-11-11T20:30:00.000Z"; // 03:30 WIB
+    expect(kalaMood(base({ now: t0330, lastActivityAt: t0330 }))).toBe("sleep");
+    const t0400 = "2026-11-11T21:00:00.000Z"; // 04:00 WIB
+    expect(kalaMood(base({ now: t0400, lastActivityAt: t0400 }))).toBe("idle");
   });
   it("deadline selesai, lewat, atau > 24 jam tidak bikin concern", () => {
     expect(kalaMood(base({ deadlines: [deadline(later(H), { done_at: NOW })] }))).toBe("idle");

@@ -1,6 +1,6 @@
 // Logika karakter Kala (D21). Murni: semua input termasuk `now` dari parameter.
 import type { TaskRow } from "@/lib/db";
-import { jakartaDateKey, skyPeriod } from "@/lib/time";
+import { jakartaDateKey, jakartaHour } from "@/lib/time";
 import { isFinished } from "@/features/deadlines/deadlines";
 import type { DeadlineListRow } from "@/features/deadlines/queries";
 import type { TimerState } from "@/features/timer/machine";
@@ -15,6 +15,14 @@ const MIN = 60_000;
 export const DONE_MS = 10_000;
 /** Idle lebih lama dari ini → Kala tidur. */
 export const SLEEP_AFTER_MS = 30 * MIN;
+/** Jam tidur Kala (WIB): 22.00 sampai sebelum 04.00. Sengaja lebih malam dari periode langit "malam" (18.00). */
+const SLEEP_FROM_HOUR = 22;
+const SLEEP_UNTIL_HOUR = 4;
+
+export function isSleepHour(now: string): boolean {
+  const h = jakartaHour(now);
+  return h >= SLEEP_FROM_HOUR || h < SLEEP_UNTIL_HOUR;
+}
 const URGENT_MS = 24 * 60 * MIN;
 const STORM_DAYS = 7;
 
@@ -43,7 +51,7 @@ export function urgentDeadline(deadlines: DeadlineListRow[], now: string): Deadl
 
 /**
  * Prioritas: timer (fokus/jeda) → selesai sesi → istirahat → sync gagal → deadline ≤ 24 jam →
- * target harian → tidur (malam / idle lama) → idle. Timer menang supaya Kala tidak mengganggu fokus.
+ * target harian → tidur (22.00–04.00 WIB / idle lama) → idle. Timer menang supaya Kala tidak mengganggu fokus.
  */
 export function kalaMood(i: KalaInput): KalaMood {
   const t = Date.parse(i.now);
@@ -54,7 +62,7 @@ export function kalaMood(i: KalaInput): KalaMood {
   if (i.syncFailed) return "error";
   if (urgentDeadline(i.deadlines, i.now)) return "concern";
   if (i.goalMinutes > 0 && i.todayMinutes >= i.goalMinutes) return "goal";
-  if (skyPeriod(i.now) === "malam" || t - Date.parse(i.lastActivityAt) > SLEEP_AFTER_MS) return "sleep";
+  if (isSleepHour(i.now) || t - Date.parse(i.lastActivityAt) > SLEEP_AFTER_MS) return "sleep";
   return "idle";
 }
 
