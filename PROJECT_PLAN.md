@@ -46,6 +46,7 @@
 | D17 | **(P1.8) Cache `calendar_events` diganti per generasi, bukan transaksi.** Semua occurrence baru di-insert dengan `fetched_at` yang sama, lalu baris dengan `fetched_at` lain dihapus. Pembaca hanya membaca `fetched_at = MAX(fetched_at)`. Kalau fetch gagal di tengah, sisa generasi baru dibuang. Waktu floating (tanpa TZID) di feed Google dianggap WIB. | Plan menyebut "satu transaksi", tapi `BEGIN`/`COMMIT` dari JS tidak aman (D14). Dengan generasi, tampilan tidak pernah setengah ter-update dan cache lama tetap utuh saat offline. |
 | D18 | **(P1.9/P1.10) Status task & sesi TA.** Mulai fokus dengan `taskId` otomatis mengubah task jadi `doing` (kecuali sudah `done`), ditulis bersama insert sesi. Status tidak dikembalikan otomatis saat sesi selesai. File TA utama dan project TA disimpan di setting `app` (`taPinnedId`, `taProjectId`), dipilih di Settings → Sesi TA dari pinned path bertipe file. | Satu sumber kebenaran untuk "sedang dikerjakan" tanpa state tambahan. Pinned path sudah punya label/urutan, jadi tidak perlu tabel baru. |
 | D19 | **(P1.11) Backup harian.** JS menjalankan `VACUUM INTO <folder>\dayboard-YYYY-MM-DD.db` (tanggal WIB) sekali per hari (dicek saat start dan tiap 30 menit). Pemangkasan ke 7 file terbaru dilakukan command Rust `backup_prune` di `lib.rs`, yang hanya menghapus file dengan nama persis berpola backup. Status terakhir disimpan di setting `backup`. Autostart memakai `tauri-plugin-autostart` (registry Run milik user), di-toggle dari Settings. | Tanpa plugin `fs` (permission lebih sempit). `VACUUM INTO` aman dijalankan saat app terbuka. |
+| D20 | **(P1.12) UI refresh "Langit Cerah".** Tema terang saja (dark mode dihapus): gradien langit per periode WIB (pagi/siang/sore/malam), kartu kaca (`.glass`, backdrop-blur) + satu kartu navy, aksen kuning matahari, font Outfit di-bundle lokal (`@fontsource-variable/outfit`, supaya offline). Navigasi pindah dari sidebar ke pill di atas (ikon saja di bawah 1024px), `minWidth` window 720. Today jadi dashboard bento: sapaan + angka besar, bar deadline tersegmentasi, grafik fokus 7 hari, cincin timer + kontrol, checklist hari ini, kalender minggu. Setting baru di JSON `app`: `displayName` dan `dailyGoalMinutes` (default 180). Grafik fokus mingguan menarik sebagian Stats (5.7) ke Phase 1. Grafik dibuat sendiri (div/SVG), tanpa library chart. | Permintaan user: UI lebih fun, cerah (anti ngantuk), banyak ikon, responsif, efek glass; Today jadi tempat memantau semua progres. Tanpa perubahan skema DB/Rust. |
 
 ### 0.2 Review kritis v0.1 (yang diubah dan kenapa)
 
@@ -163,7 +164,8 @@ Gua mahasiswa Sistem Informasi semester akhir yang lagi ngerjain TA. Kerjaan gua
 - Tombol **"Mulai fokus"** di setiap task/deadline.
 - Quick links dari pinned paths: Folder TA, File TA utama, Folder Jurnal, Folder Bimbingan.
 - Tombol **"Mulai sesi TA"**: membuka file TA utama dan langsung memulai timer dengan label TA.
-- Ringkasan total jam fokus hari ini.
+- Ringkasan total jam fokus hari ini, grafik fokus 7 hari, dan cincin progres terhadap target harian (D20).
+- Checklist hari ini (deadline hari ini/besok + task prioritas) dan kalender minggu (D20).
 - Indikator "update terakhir" untuk data LMS dan kalender.
 
 ### 5.2 Focus Timer (45/15)
@@ -214,7 +216,7 @@ Gua mahasiswa Sistem Informasi semester akhir yang lagi ngerjain TA. Kerjaan gua
 - Jumlah task selesai.
 
 ### 5.8 Settings
-- Durasi fokus/istirahat.
+- Durasi fokus/istirahat, target fokus harian, dan nama panggilan untuk sapaan (D20).
 - Secret (URL iCal LMS, secret iCal Google, token Moodle WS, device token Worker), disimpan di Credential Manager (D7).
 - Pinned paths.
 - Alias nama mata kuliah.
@@ -671,6 +673,12 @@ Hasil tiap task dicatat di `docs/spikes/<task>.md`. **Jangan tulis secret, token
   - Opsional: `tauri-plugin-autostart`.
   - Dipakai harian selama 7 hari, dengan bug dan friksi dicatat di `docs/dogfood.md`.
   - *AC:* Definition of Done MVP (section 14) terpenuhi.
+
+- [x] **P1.12 UI refresh "Langit Cerah"** (D20, di luar rencana awal atas permintaan user): selesai 2026-11-09. Dites di build terinstall pada lebar ±1280, 960, dan 720 px CSS (layar 150%): grid turun kolom, nav jadi ikon di bawah 1024, tanpa scroll horizontal; kalender minggu cocok dengan agenda; mulai/stop timer dari kartu Today sinkron dengan halaman Timer. Centang checklist belum dites dengan data asli (hari ini kosong).
+  - Tema terang + gradien langit per waktu, kartu kaca, font Outfit lokal, top pill nav, window fleksibel sampai 720px.
+  - Today bento: sapaan, statistik besar, bar deadline, fokus 7 hari, cincin timer, checklist hari ini (centang langsung), kalender minggu (jadi daftar di layar sempit).
+  - Restyle Timer, Deadlines, Tasks, Settings (nama panggilan + target fokus harian), dialog interupsi.
+  - *AC:* `pnpm test` + `pnpm typecheck` lulus; di build terinstall tidak ada scroll horizontal di 1440×900, 1280×800, 960×720, 720×640; total fokus minggu sama dengan data sesi; centang checklist mengubah task/deadline; kontrol timer dari Today sinkron dengan halaman Timer.
 
 ### Phase 2: Bot & Sync
 - [ ] Worker `dayboard-bot` + D1 + migration `0001_init.sql` (section 8.2), secret via `wrangler secret put`.

@@ -1,70 +1,76 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { BookOpen, File, Folder, Globe, Play } from "lucide-react";
+import { useEffect, useState } from "react";
+import { BookOpen, CalendarClock, CheckCircle2, File, Folder, Globe, Link2, Moon, Play, Sun, Sunrise, Sunset, Timer } from "lucide-react";
 import { deadlineUrgency, urgencyLabel } from "@dayboard/shared";
-import { Page } from "@/components/Page";
+import { Badge, URGENCY_ICON, URGENCY_STYLE } from "@/components/Badge";
+import { Card } from "@/components/Card";
+import { EmptyState } from "@/components/EmptyState";
+import { IconBubble } from "@/components/IconBubble";
 import { useNavigate } from "@/components/Nav";
+import { useSkyPeriod } from "@/components/SkyBackground";
+import { SegmentedBar, StatNumber } from "@/components/Stats";
 import { useSync } from "@/components/SyncProvider";
 import { Button } from "@/components/ui/button";
-import type { FocusSessionRow, PinnedPathRow } from "@/lib/db";
-import { formatDate, formatDateTime, nowIso } from "@/lib/time";
-import { cn } from "@/lib/utils";
+import type { CalendarEventRow, FocusSessionRow, PinnedPathRow } from "@/lib/db";
+import { formatDate, formatDateTime, greeting, jakartaWeekStart, nowIso } from "@/lib/time";
+import { toneFor } from "@/lib/tones";
 import { WS_LOOKBACK_MS } from "@/lib/sources/lmsSync";
-import { AgendaList } from "@/features/agenda/AgendaList";
+import { listAgenda } from "@/features/agenda/queries";
 import { upcomingDeadlines } from "@/features/deadlines/deadlines";
-import { URGENCY_STYLE } from "@/features/deadlines/DeadlinesPage";
-import { listDeadlines, type DeadlineListRow } from "@/features/deadlines/queries";
+import { listDeadlines, setDeadlineDone, type DeadlineListRow } from "@/features/deadlines/queries";
 import { listPinned, loadSettings } from "@/features/settings/queries";
 import { openPinned } from "@/features/settings/PinnedSection";
-import { listTasks, type TaskListRow } from "@/features/tasks/queries";
-import { PRIORITY_LABEL, priorityTasks } from "@/features/tasks/tasks";
-import { listTodaySessions } from "@/features/timer/queries";
+import { DEFAULT_SETTINGS, type AppSettings } from "@/features/settings/settings";
+import { listTasks, setTaskStatus, type TaskListRow } from "@/features/tasks/queries";
+import { listSessionsBetween } from "@/features/timer/queries";
 import { summarize } from "@/features/timer/runtime";
 import { useTimer } from "@/features/timer/TimerProvider";
+import { ChecklistCard } from "./ChecklistCard";
+import { FocusWeekCard } from "./FocusWeekCard";
+import { TimerRingCard } from "./TimerRingCard";
+import { WeekCalendarCard } from "./WeekCalendarCard";
+import { deadlineBreakdown, formatHours, todayChecklist, weeklyFocus, type ChecklistItem } from "./stats";
 
 const KIND_ICON = { file: File, folder: Folder, url: Globe } as const;
-
-function Card({ title, action, children, className }: { title: string; action?: ReactNode; children: ReactNode; className?: string }) {
-  return (
-    <section className={cn("rounded-lg border p-4", className)}>
-      <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-sm font-semibold">{title}</h2>
-        {action}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-const Empty = ({ children }: { children: ReactNode }) => <p className="text-sm text-muted-foreground">{children}</p>;
+const PERIOD_ICON = { pagi: Sunrise, siang: Sun, sore: Sunset, malam: Moon } as const;
+const WEEK_MS = 7 * 24 * 60 * 60_000;
 
 export function TodayPage() {
   const timer = useTimer();
   const navigate = useNavigate();
   const { version } = useSync();
-  const [week, setWeek] = useState(false);
+  const period = useSkyPeriod();
   const [deadlines, setDeadlines] = useState<DeadlineListRow[]>([]);
   const [tasks, setTasks] = useState<TaskListRow[]>([]);
   const [pinned, setPinned] = useState<PinnedPathRow[]>([]);
   const [sessions, setSessions] = useState<FocusSessionRow[]>([]);
+  const [events, setEvents] = useState<CalendarEventRow[]>([]);
+  const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
+  const [reload, setReload] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  const now = nowIso();
+  const weekStart = jakartaWeekStart(now);
+  const weekEnd = new Date(Date.parse(weekStart) + WEEK_MS).toISOString();
+
   useEffect(() => {
     const since = new Date(Date.parse(nowIso()) - WS_LOOKBACK_MS).toISOString();
-    Promise.all([listDeadlines(since), listTasks(), listPinned()])
-      .then(([d, t, p]) => {
+    Promise.all([listDeadlines(since), listTasks(), listPinned(), loadSettings(), listAgenda(weekStart, weekEnd)])
+      .then(([d, t, p, s, e]) => {
         setDeadlines(d);
         setTasks(t);
         setPinned(p);
+        setSettings(s);
+        setEvents(e);
       })
       .catch((e) => setError(String(e)));
-  }, [version, timer.state.kind]);
+  }, [version, timer.state.kind, reload, weekStart, weekEnd]);
 
   useEffect(() => {
-    listTodaySessions(nowIso())
+    listSessionsBetween(weekStart, weekEnd)
       .then(setSessions)
       .catch(() => {});
-  }, [timer.recordsVersion]);
+  }, [timer.recordsVersion, weekStart, weekEnd]);
 
   async function act(fn: () => Promise<unknown>) {
     try {
@@ -76,173 +82,176 @@ export function TodayPage() {
     }
   }
 
-  const now = nowIso();
   const timerBusy = timer.state.kind === "focusing" || timer.state.kind === "paused";
-  const focus = summarize(sessions);
+  const week = weeklyFocus(sessions, now);
+  const todayMinutes = week.days.find((d) => d.isToday)?.minutes ?? 0;
+  const weekTotal = formatHours(week.totalMinutes);
+  const taMinutes = summarize(sessions.filter((s) => s.label === "TA")).minutes;
+  const breakdown = deadlineBreakdown(deadlines, now);
   const upcoming = upcomingDeadlines(deadlines, now);
-  const top = priorityTasks(tasks, now);
-
-  async function startFocus(link: Parameters<typeof timer.start>[0]) {
-    await timer.start(link);
-    navigate("timer");
-  }
+  const checklist = todayChecklist(tasks, deadlines, now);
+  const activeTasks = tasks.filter((t) => t.status !== "done").length;
+  const taFile = pinned.find((p) => p.id === settings.taPinnedId);
+  const PeriodIcon = PERIOD_ICON[period];
 
   /** Buka file TA utama di app default (Word), lalu mulai timer berlabel TA. */
   async function startTa() {
-    const s = await loadSettings();
-    const file = pinned.find((p) => p.id === s.taPinnedId);
-    if (!file) {
+    if (!taFile) {
       setError("File TA utama belum dipilih. Atur di Settings → Sesi TA.");
       return;
     }
-    await openPinned(file);
+    await openPinned(taFile);
     if (timerBusy) {
       setNotice("File TA dibuka. Timer sudah berjalan, jadi sesi baru tidak dimulai.");
       return;
     }
-    await timer.start({ label: "TA", projectId: s.taProjectId });
+    await timer.start({ label: "TA", projectId: settings.taProjectId });
     setNotice("File TA dibuka dan sesi fokus TA dimulai.");
   }
 
-  return (
-    <Page
-      title="Today"
-      actions={
-        <div className="flex items-center gap-3">
-          <span className="text-sm text-muted-foreground">{formatDate(now)}</span>
-          <Button size="sm" onClick={() => void act(startTa)}>
-            <BookOpen /> Mulai sesi TA
-          </Button>
-        </div>
-      }
-    >
-      <div className="mx-auto max-w-5xl space-y-4">
-        {error && <p className="text-sm text-destructive">{error}</p>}
-        {notice && <p className="text-sm text-muted-foreground">{notice}</p>}
+  async function toggle(item: ChecklistItem) {
+    const t = nowIso();
+    if (item.kind === "deadline") await setDeadlineDone(item.id, item.done ? null : t);
+    else await setTaskStatus(item.row, item.done ? "todo" : "done", t);
+    setReload((v) => v + 1);
+  }
 
-        <div className="grid grid-cols-[1fr_auto] gap-4">
-          <Card title="Quick links">
+  return (
+    <div className="mx-auto w-full max-w-[1400px] px-4 pb-10 sm:px-6">
+      {/* Hero: sapaan + angka besar + pembagian deadline */}
+      <section className="rise mb-6 space-y-6 pt-2">
+        <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-6">
+          <div className="min-w-0">
+            <p className="mb-1 flex items-center gap-2 text-sm text-muted-foreground">
+              <PeriodIcon className="size-4 text-amber-500" /> {formatDate(now)}
+            </p>
+            <h1 className="text-4xl font-light tracking-tight sm:text-5xl">{greeting(period, settings.displayName)}</h1>
+          </div>
+          <div className="flex flex-wrap gap-x-10 gap-y-4">
+            <StatNumber icon={Timer} tone="violet" value={weekTotal.value} unit={weekTotal.unit} label="Fokus minggu ini" onClick={() => navigate("timer")} />
+            <StatNumber icon={CalendarClock} tone="rose" value={breakdown.week + breakdown.overdue} label="Deadline 7 hari" onClick={() => navigate("deadlines")} />
+            <StatNumber icon={CheckCircle2} tone="emerald" value={activeTasks} label="Task aktif" onClick={() => navigate("tasks")} />
+          </div>
+        </div>
+        <SegmentedBar
+          emptyLabel="Belum ada deadline LMS. Sinkron dulu lewat tombol di kanan atas."
+          segments={[
+            { key: "finished", label: "Selesai", value: breakdown.finished, className: "bg-night text-night-foreground" },
+            { key: "week", label: "≤ 7 hari", value: breakdown.week, className: "bg-sun text-sun-foreground" },
+            { key: "later", label: "Nanti", value: breakdown.later, className: "bg-white/70 text-slate-700 bg-[repeating-linear-gradient(135deg,transparent_0_6px,rgb(14_165_233/0.12)_6px_12px)]" },
+            { key: "overdue", label: "Lewat", value: breakdown.overdue, className: "bg-rose-200 text-rose-900" },
+          ]}
+        />
+      </section>
+
+      {(error || notice) && (
+        <p className={`glass mb-4 rounded-2xl px-4 py-2.5 text-sm ${error ? "text-destructive" : "text-muted-foreground"}`}>{error ?? notice}</p>
+      )}
+
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        {/* Sesi TA + quick links */}
+        <Card title="Sesi TA" icon={BookOpen} tone="amber" index={0}>
+          <p className="mb-1 truncate text-sm text-muted-foreground" title={taFile?.value}>
+            {taFile ? taFile.label : "File TA belum dipilih"}
+          </p>
+          <p className="mb-4 text-sm">
+            <span className="text-2xl font-light tabular-nums">{taMinutes}</span> <span className="text-muted-foreground">menit TA minggu ini</span>
+          </p>
+          <Button variant="sun" size="lg" className="w-full" onClick={() => void act(startTa)}>
+            <Play /> Mulai sesi TA
+          </Button>
+          <div className="mt-5 border-t border-white/70 pt-4">
+            <p className="mb-2 flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              <Link2 className="size-3.5" /> Quick links
+            </p>
             {pinned.length === 0 ? (
-              <Empty>Belum ada. Tambah di Settings → Quick access.</Empty>
+              <p className="text-sm text-muted-foreground">Tambah di Settings → Quick access.</p>
             ) : (
-              <div className="flex flex-wrap gap-2">
-                {pinned.map((p) => {
-                  const Icon = KIND_ICON[p.kind];
-                  return (
-                    <Button key={p.id} size="sm" variant="outline" title={p.value} onClick={() => void act(() => openPinned(p))}>
-                      <Icon /> {p.label}
-                    </Button>
-                  );
-                })}
+              <div className="grid grid-cols-2 gap-2">
+                {pinned.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    title={p.value}
+                    onClick={() => void act(() => openPinned(p))}
+                    className="flex min-w-0 items-center gap-2 rounded-2xl bg-white/60 p-2 text-left text-sm transition hover:-translate-y-0.5 hover:bg-white motion-reduce:transition-none"
+                  >
+                    <IconBubble icon={KIND_ICON[p.kind]} tone={toneFor(p.id)} size="sm" />
+                    <span className="truncate">{p.label}</span>
+                  </button>
+                ))}
               </div>
             )}
-          </Card>
-          <Card title="Fokus hari ini" className="min-w-48">
-            <p className="text-2xl font-semibold tabular-nums">
-              {Math.floor(focus.minutes / 60)}j {focus.minutes % 60}m
-            </p>
-            <p className="text-xs text-muted-foreground">{focus.sessions} sesi selesai</p>
-          </Card>
-        </div>
+          </div>
+        </Card>
 
-        <div className="grid grid-cols-2 gap-4">
-          <Card
-            title="Deadline 7 hari"
-            action={
-              <button type="button" className="text-xs text-muted-foreground hover:underline" onClick={() => navigate("deadlines")}>
-                Semua deadline
-              </button>
-            }
-          >
-            {upcoming.length === 0 ? (
-              <Empty>Tidak ada deadline dalam 7 hari.</Empty>
-            ) : (
-              <ul className="space-y-1">
-                {upcoming.map((d) => {
-                  const label = urgencyLabel(d.due_at, now);
-                  return (
-                    <li key={d.id} className="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted/60">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5">
-                          <p className="truncate text-sm">{d.title}</p>
-                          {label && (
-                            <span className={cn("shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium", URGENCY_STYLE[deadlineUrgency(d.due_at, now)])}>
-                              {label}
-                            </span>
-                          )}
-                        </div>
-                        <p className="truncate text-xs text-muted-foreground">
-                          {d.course_name ?? d.course_code ?? "Tanpa matkul"} · {formatDateTime(d.due_at)}
-                        </p>
-                      </div>
-                      <Button
-                        size="icon-sm"
-                        variant="ghost"
-                        title={timerBusy ? "Timer sedang berjalan" : "Mulai fokus"}
-                        disabled={timerBusy}
-                        onClick={() => void act(() => startFocus({ lmsDeadlineId: d.id, taskId: d.task_id, label: d.title }))}
-                      >
-                        <Play />
-                      </Button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </Card>
+        <FocusWeekCard days={week.days} totalMinutes={week.totalMinutes} goalMinutes={settings.dailyGoalMinutes} index={1} onOpen={() => navigate("timer")} />
+        <TimerRingCard todayMinutes={todayMinutes} goalMinutes={settings.dailyGoalMinutes} index={2} onOpen={() => navigate("timer")} />
+        <ChecklistCard
+          items={checklist.items}
+          done={checklist.done}
+          total={checklist.total}
+          index={3}
+          className="lg:col-span-2 xl:col-span-1 xl:row-span-2"
+          onToggle={(it) => void act(() => toggle(it))}
+          onOpen={() => navigate("tasks")}
+        />
 
-          <Card
-            title="Task prioritas"
-            action={
-              <button type="button" className="text-xs text-muted-foreground hover:underline" onClick={() => navigate("tasks")}>
-                Semua task
-              </button>
-            }
-          >
-            {top.length === 0 ? (
-              <Empty>Tidak ada task yang sedang dikerjakan, prioritas tinggi, atau due hari ini.</Empty>
-            ) : (
-              <ul className="space-y-1">
-                {top.map((t) => (
-                  <li key={t.id} className="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted/60">
-                    <span className="w-8 shrink-0 text-xs text-muted-foreground tabular-nums">#{t.num}</span>
+        {/* Deadline 7 hari */}
+        <Card title="Deadline 7 hari" icon={CalendarClock} tone="rose" index={4} className="md:col-span-2 lg:col-span-1" onOpen={() => navigate("deadlines")} openLabel="Buka Deadlines">
+          {upcoming.length === 0 ? (
+            <EmptyState icon={CalendarClock} tone="emerald" title="Aman!">
+              Tidak ada deadline dalam 7 hari.
+            </EmptyState>
+          ) : (
+            <ul className="-mx-1 max-h-[26rem] space-y-1 overflow-y-auto">
+              {upcoming.map((d) => {
+                const urgency = deadlineUrgency(d.due_at, now);
+                const label = urgencyLabel(d.due_at, now);
+                return (
+                  <li key={d.id} className="flex items-center gap-2.5 rounded-2xl px-1.5 py-1.5 transition hover:bg-white/60">
+                    <IconBubble icon={URGENCY_ICON[urgency]} tone={toneFor(d.course_code)} />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm">{t.title}</p>
-                      <p className="truncate text-xs text-muted-foreground">
-                        {[t.status === "doing" ? "Dikerjakan" : null, t.priority === 1 ? PRIORITY_LABEL[1] : null, t.project_name, t.due_at ? `Due ${formatDateTime(t.due_at)}` : null]
-                          .filter(Boolean)
-                          .join(" · ")}
+                      <p className="truncate text-sm">{d.title}</p>
+                      <p className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
+                        {label && <Badge className={URGENCY_STYLE[urgency]}>{label}</Badge>}
+                        <span className="truncate">
+                          {d.course_name ?? d.course_code ?? "Tanpa matkul"} · {formatDateTime(d.due_at)}
+                        </span>
                       </p>
                     </div>
                     <Button
                       size="icon-sm"
                       variant="ghost"
+                      aria-label="Mulai fokus"
                       title={timerBusy ? "Timer sedang berjalan" : "Mulai fokus"}
                       disabled={timerBusy}
                       onClick={() =>
-                        void act(() => startFocus({ taskId: t.id, projectId: t.project_id, lmsDeadlineId: t.lms_deadline_id, label: t.title }))
+                        void act(async () => {
+                          await timer.start({ lmsDeadlineId: d.id, taskId: d.task_id, label: d.title });
+                          navigate("timer");
+                        })
                       }
                     >
                       <Play />
                     </Button>
                   </li>
-                ))}
-              </ul>
-            )}
-          </Card>
-        </div>
-
-        <Card
-          title="Agenda"
-          action={
-            <button type="button" className="text-xs text-muted-foreground hover:underline" onClick={() => setWeek((w) => !w)}>
-              {week ? "Hari ini & besok" : "7 hari ke depan"}
-            </button>
-          }
-        >
-          <AgendaList days={week ? 7 : 2} />
+                );
+              })}
+            </ul>
+          )}
         </Card>
+
+        <WeekCalendarCard
+          events={events}
+          deadlines={deadlines}
+          weekStart={weekStart}
+          now={now}
+          index={5}
+          className="md:col-span-2 lg:col-span-3 xl:col-span-2"
+          onOpen={() => navigate("deadlines")}
+        />
       </div>
-    </Page>
+    </div>
   );
 }

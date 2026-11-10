@@ -2,9 +2,12 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
+/* Tema terang saja (D20). Varian dark tetap berbasis class supaya kelas `dark:` bawaan shadcn
+   tidak aktif otomatis saat Windows memakai mode gelap. */
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+    --font-sans: "Outfit Variable", "Segoe UI", system-ui, sans-serif;
     --radius-sm: calc(var(--radius) * 0.6);
     --radius-md: calc(var(--radius) * 0.8);
     --radius-lg: var(--radius);
@@ -30,101 +33,155 @@
     --color-border: var(--border);
     --color-input: var(--input);
     --color-ring: var(--ring);
-    --color-chart-1: var(--chart-1);
-    --color-chart-2: var(--chart-2);
-    --color-chart-3: var(--chart-3);
-    --color-chart-4: var(--chart-4);
-    --color-chart-5: var(--chart-5);
-    --color-sidebar: var(--sidebar);
-    --color-sidebar-foreground: var(--sidebar-foreground);
-    --color-sidebar-primary: var(--sidebar-primary);
-    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-    --color-sidebar-accent: var(--sidebar-accent);
-    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-    --color-sidebar-border: var(--sidebar-border);
-    --color-sidebar-ring: var(--sidebar-ring);
+    --color-sun: var(--sun);
+    --color-sun-foreground: var(--sun-foreground);
+    --color-night: var(--night);
+    --color-night-foreground: var(--night-foreground);
 }
 
+/* Palet "Langit Cerah": biru langit + kuning matahari + navy untuk kartu gelap. */
 :root {
-    --radius: 0.625rem;
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.708 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.708 0 0);
-}
-
-.dark {
-    /* Kontrol native (dropdown <select>, date picker) ikut tema gelap */
-    color-scheme: dark;
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.488 0.243 264.376);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.269 0 0);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.556 0 0);
+    --radius: 0.875rem;
+    --background: #eef7fd;
+    --foreground: #0f172a;
+    --card: rgb(255 255 255 / 0.6);
+    --card-foreground: #0f172a;
+    --popover: #ffffff;
+    --popover-foreground: #0f172a;
+    --primary: #0369a1;
+    --primary-foreground: #ffffff;
+    --secondary: rgb(255 255 255 / 0.7);
+    --secondary-foreground: #0c4a6e;
+    --muted: rgb(224 242 254 / 0.7);
+    --muted-foreground: #475569;
+    --accent: rgb(224 242 254 / 0.9);
+    --accent-foreground: #0c4a6e;
+    --destructive: #dc2626;
+    --border: rgb(148 163 184 / 0.28);
+    --input: rgb(148 163 184 / 0.4);
+    --ring: #0ea5e9;
+    --sun: #fcd34d;
+    --sun-foreground: #0f172a;
+    --night: #0f1e36;
+    --night-foreground: #f8fafc;
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
-    }
+  }
+  /* Latar di html saja; body transparan supaya SkyBackground (z negatif) tetap terlihat. */
+  html {
+    @apply bg-background;
+  }
   body {
-    @apply bg-background text-foreground;
-    }
+    @apply font-sans text-foreground antialiased;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled),
+  select,
+  summary {
+    cursor: pointer;
+  }
   /* Popup <select> di WebView2 tidak ikut tema; warnai option secara eksplisit */
   option {
     @apply bg-popover text-popover-foreground;
+  }
+}
+
+@layer components {
+  /* Kaca buram ala Apple: wadah & navigasi, isi teks tetap kontras (D20). */
+  .glass {
+    background: rgb(255 255 255 / 0.55);
+    border: 1px solid rgb(255 255 255 / 0.75);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.85),
+      0 10px 30px -12px rgb(2 132 199 / 0.25);
+    backdrop-filter: blur(22px) saturate(160%);
+  }
+  .glass-strong {
+    background: rgb(255 255 255 / 0.78);
+    border: 1px solid rgb(255 255 255 / 0.9);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.95),
+      0 14px 40px -14px rgb(2 132 199 / 0.3);
+    backdrop-filter: blur(28px) saturate(170%);
+  }
+  .glass-night {
+    background: linear-gradient(160deg, #13284a 0%, var(--night) 70%);
+    border: 1px solid rgb(255 255 255 / 0.08);
+    box-shadow: 0 18px 40px -18px rgb(15 30 54 / 0.7);
+    color: var(--night-foreground);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .glass,
+    .glass-strong {
+      background: #ffffff;
+      backdrop-filter: none;
     }
+  }
+
+  /* Langit per waktu WIB (lihat skyPeriod di lib/time.ts). */
+  .sky {
+    background-attachment: fixed;
+    transition: background 1.2s ease;
+  }
+  .sky-pagi {
+    background: linear-gradient(160deg, #bae6fd 0%, #e0f2fe 45%, #fef3c7 100%);
+  }
+  .sky-siang {
+    background: linear-gradient(170deg, #7dd3fc 0%, #bae6fd 40%, #f0f9ff 100%);
+  }
+  .sky-sore {
+    background: linear-gradient(160deg, #fed7aa 0%, #fde68a 30%, #bae6fd 100%);
+  }
+  .sky-malam {
+    background: linear-gradient(165deg, #c7d2fe 0%, #bfdbfe 45%, #e0f2fe 100%);
+  }
+  .cloud {
+    position: absolute;
+    border-radius: 9999px;
+    background: radial-gradient(closest-side, rgb(255 255 255 / 0.9), rgb(255 255 255 / 0));
+    filter: blur(8px);
+    animation: cloud-drift 60s ease-in-out infinite alternate;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cloud {
+      animation: none;
+    }
+  }
+
+  /* Kartu muncul bergelombang; delay diatur lewat style --i (indeks). */
+  .rise {
+    animation: rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    animation-delay: calc(var(--i, 0) * 40ms);
+  }
+  .grow-up {
+    transform-origin: bottom;
+    animation: grow-up 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    animation-delay: calc(var(--i, 0) * 50ms);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .rise,
+    .grow-up {
+      animation: none;
+    }
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+}
+@keyframes grow-up {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes cloud-drift {
+  to {
+    transform: translateX(80px) translateY(-20px);
+  }
 }

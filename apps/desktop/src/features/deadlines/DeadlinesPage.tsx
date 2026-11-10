@@ -1,8 +1,29 @@
 import { useCallback, useEffect, useState } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { Check, ExternalLink, ListChecks, ListPlus, Play, RefreshCw, Undo2 } from "lucide-react";
-import { deadlineUrgency, urgencyLabel, type Urgency } from "@dayboard/shared";
+import {
+  BadgeCheck,
+  CalendarClock,
+  Check,
+  CloudAlert,
+  ExternalLink,
+  GraduationCap,
+  History,
+  KeyRound,
+  ListChecks,
+  ListPlus,
+  PartyPopper,
+  Play,
+  RefreshCw,
+  Sparkles,
+  Undo2,
+} from "lucide-react";
+import { deadlineUrgency, urgencyLabel } from "@dayboard/shared";
+import { Badge, URGENCY_ICON, URGENCY_STYLE } from "@/components/Badge";
+import { Card } from "@/components/Card";
+import { EmptyState } from "@/components/EmptyState";
+import { IconBubble } from "@/components/IconBubble";
 import { Page } from "@/components/Page";
+import { TONE_CLASS, toneFor } from "@/lib/tones";
 import { useNavigate } from "@/components/Nav";
 import { Button } from "@/components/ui/button";
 import { formatDateTime, nowIso } from "@/lib/time";
@@ -13,19 +34,6 @@ import { useTimer } from "@/features/timer/TimerProvider";
 import { filterDeadlines, groupByCourse, isChanged, isFinished, isNew } from "./deadlines";
 import { listDeadlines, markAllSeen, promoteToTask, setDeadlineDone, type DeadlineListRow } from "./queries";
 import { useSync } from "@/components/SyncProvider";
-
-export const URGENCY_STYLE: Record<Urgency, string> = {
-  overdue: "bg-destructive/15 text-destructive",
-  today: "bg-red-500/15 text-red-600 dark:text-red-400",
-  tomorrow: "bg-orange-500/15 text-orange-600 dark:text-orange-400",
-  soon: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
-  week: "bg-sky-500/15 text-sky-700 dark:text-sky-400",
-  later: "",
-};
-
-function Badge({ className, children }: { className?: string; children: string }) {
-  return <span className={cn("rounded px-1.5 py-0.5 text-[11px] font-medium", className)}>{children}</span>;
-}
 
 export function DeadlinesPage() {
   const { running, lms: last, version, refresh } = useSync();
@@ -72,21 +80,27 @@ export function DeadlinesPage() {
   return (
     <Page
       title="Deadlines"
+      icon={CalendarClock}
+      tone="rose"
+      subtitle="Tugas LMS per mata kuliah"
       actions={
-        <div className="flex items-center gap-3">
-          <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} />
-            Tampilkan selesai & lewat{hiddenCount > 0 && ` (${hiddenCount})`}
+        <>
+          <label className="glass flex h-10 cursor-pointer items-center gap-2 rounded-xl px-3 text-sm">
+            <input type="checkbox" className="size-4 accent-sky-600" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} />
+            <History className="size-4 text-muted-foreground" />
+            Selesai & lewat{hiddenCount > 0 && ` (${hiddenCount})`}
           </label>
-          <Button size="sm" variant="outline" onClick={refresh} disabled={running}>
+          <Button variant="outline" onClick={refresh} disabled={running}>
             <RefreshCw className={cn(running && "animate-spin")} /> {running ? "Mengambil…" : "Refresh"}
           </Button>
-        </div>
+        </>
       }
     >
-      <div className="mx-auto max-w-3xl space-y-4">
+      <div className="space-y-4">
         {last?.tokenInvalid && (
-          <div className="rounded-lg border border-amber-500/50 bg-amber-500/10 p-4 text-sm">
+          <div className="glass flex gap-3 rounded-2xl border-amber-300 bg-amber-50/80 p-4 text-sm">
+            <IconBubble icon={KeyRound} tone="amber" />
+            <div className="min-w-0">
             <p className="font-medium">Token LMS kedaluwarsa</p>
             <p className="mt-1 text-muted-foreground">
               Sementara deadline diambil dari iCal (tanpa link tugas, hanya ±60 hari ke depan). Ambil token baru: login LMS
@@ -94,43 +108,54 @@ export function DeadlinesPage() {
               <code>/admin/tool/mobile/launch.php?service=moodle_mobile_app&amp;passport=1&amp;urlscheme=moodlemobile</code>,
               salin token dari header <code>Location</code>, lalu simpan di Settings → Token Moodle WS.
             </p>
+            </div>
           </div>
         )}
         {last && !last.ok && (
-          <p className="text-sm text-destructive">Gagal mengambil deadline: {last.error}. Menampilkan data terakhir.</p>
+          <p className="glass flex items-center gap-2 rounded-2xl px-4 py-2.5 text-sm text-destructive">
+            <CloudAlert className="size-4 shrink-0" /> Gagal mengambil deadline: {last.error}. Menampilkan data terakhir.
+          </p>
         )}
         {last?.ok && last.source === "ical" && !last.tokenInvalid && (
           <p className="text-xs text-muted-foreground">Sumber: iCal (fallback). Isi token WS di Settings untuk link tugas.</p>
         )}
-        {error && <p className="text-sm text-destructive">{error}</p>}
-        {notice && <p className="text-sm text-muted-foreground">{notice}</p>}
+        {error && <p className="glass rounded-2xl px-4 py-2.5 text-sm text-destructive">{error}</p>}
+        {notice && <p className="glass rounded-2xl px-4 py-2.5 text-sm text-muted-foreground">{notice}</p>}
 
         {groups.length === 0 && (
-          <p className="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">
-            {running ? "Mengambil deadline…" : "Tidak ada deadline aktif."}
-          </p>
+          <Card>
+            <EmptyState icon={running ? RefreshCw : PartyPopper} tone="emerald" title={running ? "Mengambil deadline…" : "Tidak ada deadline aktif"}>
+              {!running && "Nikmati waktu luangnya."}
+            </EmptyState>
+          </Card>
         )}
 
-        {groups.map((g) => (
-          <section key={g.key}>
-            <h2 className="mb-2 truncate text-sm font-semibold" title={g.key}>
-              {g.label}
-            </h2>
-            <ul className="divide-y rounded-lg border">
+        <div className="grid items-start gap-4 xl:grid-cols-2">
+        {groups.map((g, gi) => (
+          <Card
+            key={g.key}
+            index={gi}
+            icon={GraduationCap}
+            tone={toneFor(g.key)}
+            title={<span title={g.key}>{g.label}</span>}
+            action={<span className={cn("rounded-full px-2.5 py-0.5 text-xs font-medium", TONE_CLASS[toneFor(g.key)].bubble)}>{g.items.length}</span>}
+          >
+            <ul className="-mx-1 space-y-1">
               {g.items.map((d) => {
                 const finished = isFinished(d);
                 const urgency = deadlineUrgency(d.due_at, now);
                 const label = urgencyLabel(d.due_at, now);
                 return (
-                  <li key={d.id} className={cn("flex items-center gap-3 p-3", finished && "opacity-60")}>
+                  <li key={d.id} className={cn("flex items-center gap-3 rounded-2xl bg-white/50 p-2.5 transition hover:bg-white/80", finished && "opacity-60")}>
+                    <IconBubble icon={finished ? BadgeCheck : URGENCY_ICON[urgency]} tone={finished ? "emerald" : toneFor(g.key)} />
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <p className={cn("truncate text-sm font-medium", finished && "line-through")}>{d.title}</p>
-                        {!finished && label && <Badge className={URGENCY_STYLE[urgency]}>{label}</Badge>}
-                        {isNew(d) && <Badge className="bg-primary text-primary-foreground">Baru</Badge>}
-                        {isChanged(d) && <Badge className="bg-violet-500/15 text-violet-700 dark:text-violet-400">Berubah</Badge>}
-                        {d.submitted === 1 && <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">Dikumpulkan</Badge>}
-                        {d.task_num !== null && <Badge className="bg-muted text-muted-foreground">{`Task #${d.task_num}`}</Badge>}
+                        {!finished && label && <Badge icon={URGENCY_ICON[urgency]} className={URGENCY_STYLE[urgency]}>{label}</Badge>}
+                        {isNew(d) && <Badge icon={Sparkles} className="bg-sky-600 text-white">Baru</Badge>}
+                        {isChanged(d) && <Badge icon={History} className="bg-violet-100 text-violet-800">Berubah</Badge>}
+                        {d.submitted === 1 && <Badge icon={BadgeCheck} className="bg-emerald-100 text-emerald-800">Dikumpulkan</Badge>}
+                        {d.task_num !== null && <Badge icon={ListChecks} className="bg-slate-100 text-slate-700">{`Task #${d.task_num}`}</Badge>}
                       </div>
                       <p className="mt-0.5 text-xs text-muted-foreground">
                         {formatDateTime(d.due_at)}
@@ -190,7 +215,7 @@ export function DeadlinesPage() {
                           variant="ghost"
                           title="Tandai selesai"
                           onClick={() =>
-                            void act(() => setDeadlineDone(d.id, nowIso()), `"${d.title}" ditandai selesai. Centang "Tampilkan selesai" untuk membatalkan.`)
+                            void act(() => setDeadlineDone(d.id, nowIso()), `"${d.title}" ditandai selesai. Centang "Selesai & lewat" untuk membatalkan.`)
                           }
                         >
                           <Check />
@@ -201,8 +226,9 @@ export function DeadlinesPage() {
                 );
               })}
             </ul>
-          </section>
+          </Card>
         ))}
+        </div>
       </div>
     </Page>
   );

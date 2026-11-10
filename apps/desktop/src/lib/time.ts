@@ -86,3 +86,33 @@ export function fromJakartaInput(value: string): string | null {
   const ms = Date.parse(`${value}:00.000Z`) - WIB_OFFSET_MS;
   return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
 }
+
+export type SkyPeriod = "pagi" | "siang" | "sore" | "malam";
+
+/** Jam WIB (0–23) dari ISO UTC. */
+export function jakartaHour(iso: string): number {
+  return new Date(Date.parse(iso) + WIB_OFFSET_MS).getUTCHours();
+}
+
+/** Periode langit WIB: pagi 04–10, siang 10–15, sore 15–18, malam 18–04. */
+export function skyPeriod(nowIsoValue: string): SkyPeriod {
+  const h = jakartaHour(nowIsoValue);
+  if (h >= 4 && h < 10) return "pagi";
+  if (h >= 10 && h < 15) return "siang";
+  if (h >= 15 && h < 18) return "sore";
+  return "malam";
+}
+
+/** "Selamat pagi, Hilmi" atau "Selamat pagi" kalau nama kosong. */
+export function greeting(period: SkyPeriod, name: string | null): string {
+  return name?.trim() ? `Selamat ${period}, ${name.trim()}` : `Selamat ${period}`;
+}
+
+/** Senin 00:00 WIB minggu ini (ISO UTC). */
+export function jakartaWeekStart(nowIsoValue: string): string {
+  const today = jakartaDayRange(nowIsoValue).start;
+  // getUTCDay pada waktu WIB-geser: 0 = Minggu … 6 = Sabtu
+  const dow = new Date(Date.parse(nowIsoValue) + WIB_OFFSET_MS).getUTCDay();
+  const sinceMonday = (dow + 6) % 7;
+  return new Date(Date.parse(today) - sinceMonday * DAY_MS).toISOString();
+}

@@ -1,5 +1,7 @@
 import { useEffect } from "react";
+import { CloudOff, Play, Scissors, Timer } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { IconBubble } from "@/components/IconBubble";
 import { formatTime } from "@/lib/time";
 import type { InterruptionChoice } from "./machine";
 
@@ -25,21 +27,25 @@ export function InterruptionDialog({
   }, [onChoose]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true">
-      <div className="w-full max-w-md rounded-lg border bg-background p-6 shadow-lg">
-        <h2 className="text-lg font-semibold">Sesi terputus {gapMinutes} menit</h2>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-sky-950/30 p-4 backdrop-blur-sm" role="dialog" aria-modal="true">
+      <div className="glass-strong rise w-full max-w-md rounded-[28px] p-6">
+        <IconBubble icon={CloudOff} tone="amber" size="lg" />
+        <h2 className="mt-3 text-xl font-medium">Sesi terputus {gapMinutes} menit</h2>
         <p className="mt-2 text-sm text-muted-foreground">
           Timer tidak berjalan sejak {formatTime(lastTickAt)} (laptop sleep atau app tertutup). Waktu yang hilang mau
           diapakan?
         </p>
         <div className="mt-5 flex flex-col gap-2">
-          <Button autoFocus onClick={() => onChoose("cut")}>
+          <Button autoFocus size="lg" variant="night" onClick={() => onChoose("cut")}>
+            <Scissors />
             Potong di {formatTime(lastTickAt)}
           </Button>
-          <Button variant="outline" onClick={() => onChoose("counted")}>
+          <Button size="lg" variant="outline" onClick={() => onChoose("counted")}>
+            <Timer />
             Hitung sebagai fokus
           </Button>
-          <Button variant="outline" onClick={() => onChoose("resume")}>
+          <Button size="lg" variant="outline" onClick={() => onChoose("resume")}>
+            <Play />
             Lanjutkan sisa waktu
           </Button>
         </div>

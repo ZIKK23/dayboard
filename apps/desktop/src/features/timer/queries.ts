@@ -55,3 +55,11 @@ export function listTodaySessions(now: string): Promise<FocusSessionRow[]> {
     [start, end],
   );
 }
+
+/** Sesi fokus yang dimulai di rentang [start, end) — untuk grafik mingguan. */
+export function listSessionsBetween(start: string, end: string): Promise<FocusSessionRow[]> {
+  return select<FocusSessionRow>(
+    "SELECT * FROM focus_sessions WHERE started_at >= $1 AND started_at < $2 ORDER BY started_at",
+    [start, end],
+  );
+}

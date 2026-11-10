@@ -1,3 +1,4 @@
+import { KeyRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Button } from "@/components/ui/button";
@@ -88,13 +89,13 @@ function SecretRow({ secretKey, label, hint, optional }: { secretKey: SecretKey;
     });
 
   return (
-    <div className="space-y-1.5 border-b pb-4 last:border-0 last:pb-0">
+    <div className="space-y-1.5 rounded-2xl bg-white/50 p-3">
       <div className="flex items-center justify-between gap-2">
         <div>
           <span className="text-sm font-medium">{label}</span>
           {optional && <span className="ml-1 text-xs text-muted-foreground">(opsional)</span>}
         </div>
-        <span className={saved ? "text-xs text-emerald-600 dark:text-emerald-400" : "text-xs text-muted-foreground"}>
+        <span className={saved ? "rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800" : "rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600"}>
           {saved === null ? "…" : saved ? "tersimpan" : "belum"}
         </span>
       </div>
@@ -113,11 +114,10 @@ function SecretRow({ secretKey, label, hint, optional }: { secretKey: SecretKey;
           placeholder={saved ? "Paste nilai baru untuk mengganti" : "Paste di sini"}
           value={value}
           onChange={(e) => setValue(e.target.value)}
-          className="h-8"
         />
-        <Button type="submit" size="sm" disabled={busy || !value.trim()}>Simpan</Button>
-        <Button type="button" size="sm" variant="outline" disabled={busy || !saved} onClick={() => void test()}>Tes</Button>
-        <Button type="button" size="sm" variant="ghost" disabled={busy || !saved} onClick={() => void remove()}>Hapus</Button>
+        <Button type="submit" disabled={busy || !value.trim()}>Simpan</Button>
+        <Button type="button" variant="outline" disabled={busy || !saved} onClick={() => void test()}>Tes</Button>
+        <Button type="button" variant="ghost" disabled={busy || !saved} onClick={() => void remove()}>Hapus</Button>
       </form>
       <StatusText status={status} />
     </div>
@@ -127,10 +127,13 @@ function SecretRow({ secretKey, label, hint, optional }: { secretKey: SecretKey;
 export function SecretsSection() {
   return (
     <Section
+      icon={KeyRound}
+      tone="amber"
+      index={0}
       title="Sumber data"
       description="Disimpan di Windows Credential Manager, bukan di database. Nilainya tidak bisa ditampilkan lagi, hanya diganti atau dihapus."
     >
-      <div className="space-y-4">
+      <div className="space-y-2">
         {SECRETS.map((s) => (
           <SecretRow key={s.key} secretKey={s.key} label={s.label} hint={s.hint} optional={s.optional} />
         ))}

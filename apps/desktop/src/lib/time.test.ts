@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDate, formatDateTime, formatRelative, formatTime, fromJakartaInput, jakartaDateKey, jakartaDayRange, nowIso, toJakartaInput } from "./time";
+import { formatDate, formatDateTime, formatRelative, formatTime, fromJakartaInput, jakartaDateKey, jakartaDayRange, greeting, jakartaWeekStart, nowIso, skyPeriod, toJakartaInput } from "./time";
 
 describe("nowIso", () => {
   it("mengembalikan ISO UTC dari Date yang diberikan", () => {
@@ -72,5 +72,28 @@ describe("toJakartaInput / fromJakartaInput", () => {
   it("kosong / rusak → null", () => {
     expect(fromJakartaInput("")).toBeNull();
     expect(fromJakartaInput("2026-11-09")).toBeNull();
+  });
+});
+
+describe("skyPeriod / greeting / jakartaWeekStart", () => {
+  it("periode berdasarkan jam WIB", () => {
+    expect(skyPeriod("2026-11-08T21:00:00.000Z")).toBe("pagi"); // 04:00 WIB
+    expect(skyPeriod("2026-11-09T02:59:00.000Z")).toBe("pagi"); // 09:59
+    expect(skyPeriod("2026-11-09T03:00:00.000Z")).toBe("siang"); // 10:00
+    expect(skyPeriod("2026-11-09T08:00:00.000Z")).toBe("sore"); // 15:00
+    expect(skyPeriod("2026-11-09T11:00:00.000Z")).toBe("malam"); // 18:00
+    expect(skyPeriod("2026-11-08T20:59:00.000Z")).toBe("malam"); // 03:59
+  });
+  it("sapaan dengan dan tanpa nama", () => {
+    expect(greeting("siang", " Hilmi ")).toBe("Selamat siang, Hilmi");
+    expect(greeting("malam", null)).toBe("Selamat malam");
+  });
+  it("awal minggu = Senin 00:00 WIB", () => {
+    // Senin 9 Nov 10:00 WIB
+    expect(jakartaWeekStart("2026-11-09T03:00:00.000Z")).toBe("2026-11-08T17:00:00.000Z");
+    // Minggu 15 Nov 23:00 WIB → masih minggu yang sama
+    expect(jakartaWeekStart("2026-11-15T16:00:00.000Z")).toBe("2026-11-08T17:00:00.000Z");
+    // Senin 16 Nov 00:30 WIB → minggu baru
+    expect(jakartaWeekStart("2026-11-15T17:30:00.000Z")).toBe("2026-11-15T17:00:00.000Z");
   });
 });

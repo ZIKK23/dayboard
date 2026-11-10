@@ -9,6 +9,10 @@ export type AppSettings = {
   taPinnedId: string | null;
   /** Project untuk sesi TA (opsional). */
   taProjectId: string | null;
+  /** Nama panggilan untuk sapaan di Today (opsional). */
+  displayName: string | null;
+  /** Target fokus harian (menit) untuk cincin progres Today. */
+  dailyGoalMinutes: number;
 };
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -18,12 +22,15 @@ export const DEFAULT_SETTINGS: AppSettings = {
   backupDir: null,
   taPinnedId: null,
   taProjectId: null,
+  displayName: null,
+  dailyGoalMinutes: 180,
 };
 
 export const SETTING_LIMITS = {
   focusMinutes: { min: 1, max: 180 },
   breakMinutes: { min: 1, max: 60 },
   fetchIntervalMinutes: { min: 15, max: 360 },
+  dailyGoalMinutes: { min: 30, max: 600 },
 } as const;
 
 function clampInt(value: unknown, fallback: number, { min, max }: { min: number; max: number }): number {
@@ -47,6 +54,8 @@ export function normalizeSettings(raw: unknown): AppSettings {
     backupDir: str(r.backupDir),
     taPinnedId: str(r.taPinnedId),
     taProjectId: str(r.taProjectId),
+    displayName: str(r.displayName)?.slice(0, 40) ?? null,
+    dailyGoalMinutes: clampInt(r.dailyGoalMinutes, DEFAULT_SETTINGS.dailyGoalMinutes, SETTING_LIMITS.dailyGoalMinutes),
   };
 }
 

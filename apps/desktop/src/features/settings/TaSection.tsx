@@ -1,3 +1,4 @@
+import { BookOpen } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { PinnedPathRow, ProjectRow } from "@/lib/db";
 import { listProjects } from "@/features/tasks/queries";
@@ -40,7 +41,7 @@ export function TaSection({ pinnedVersion = 0 }: { pinnedVersion?: number }) {
   }
 
   return (
-    <Section title="Sesi TA" description="Tombol “Mulai sesi TA” di Today membuka file ini lalu memulai timer berlabel TA.">
+    <Section icon={BookOpen} tone="orange" index={3} title="Sesi TA" description="Tombol “Mulai sesi TA” di Today membuka file ini lalu memulai timer berlabel TA.">
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <label className="flex items-center gap-2">
           <span className="text-xs text-muted-foreground">File TA utama</span>

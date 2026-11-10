@@ -39,13 +39,13 @@ export function AgendaList({ days = 2 }: { days?: number }) {
           ) : (
             <ul className="space-y-1">
               {d.allDay.map((e) => (
-                <li key={e.id} className="rounded-md bg-muted px-2.5 py-1.5 text-sm">
-                  <span className="mr-2 text-xs text-muted-foreground">Seharian</span>
+                <li key={e.id} className="rounded-xl bg-indigo-100 px-2.5 py-1.5 text-sm text-indigo-900">
+                  <span className="mr-2 text-xs opacity-75">Seharian</span>
                   {e.title}
                 </li>
               ))}
               {d.timed.map((e) => (
-                <li key={e.id} className="flex gap-3 rounded-md px-2.5 py-1.5 text-sm hover:bg-muted/60">
+                <li key={e.id} className="flex gap-3 rounded-xl bg-white/50 px-2.5 py-1.5 text-sm hover:bg-white/80">
                   <span className="w-24 shrink-0 tabular-nums text-muted-foreground">
                     {formatTime(e.start_at)}–{formatTime(e.end_at)}
                   </span>

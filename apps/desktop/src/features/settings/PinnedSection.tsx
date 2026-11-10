@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
+import { IconBubble } from "@/components/IconBubble";
+import { toneFor } from "@/lib/tones";
+import { selectClass } from "@/features/tasks/TaskEditor";
 import { open } from "@tauri-apps/plugin-dialog";
 import { openPath, openUrl } from "@tauri-apps/plugin-opener";
-import { ArrowDown, ArrowUp, ExternalLink, File, Folder, Globe, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ExternalLink, File, Folder, Globe, Pin, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { PinnedPathRow } from "@/lib/db";
@@ -74,14 +77,14 @@ export function PinnedSection({ onChanged }: { onChanged?: () => void }) {
   }
 
   return (
-    <Section title="Quick access" description="File, folder, atau link yang sering dibuka (file TA, folder jurnal, folder bimbingan).">
-      <ul className="divide-y rounded-md border">
-        {items.length === 0 && <li className="p-3 text-sm text-muted-foreground">Belum ada.</li>}
+    <Section icon={Pin} tone="teal" index={2} title="Quick access" description="File, folder, atau link yang sering dibuka (file TA, folder jurnal, folder bimbingan).">
+      <ul className="space-y-1">
+        {items.length === 0 && <li className="rounded-2xl bg-white/50 p-3 text-sm text-muted-foreground">Belum ada.</li>}
         {items.map((p, i) => {
           const Icon = KIND_ICON[p.kind];
           return (
-            <li key={p.id} className="flex items-center gap-2 p-2">
-              <Icon className="size-4 shrink-0 text-muted-foreground" />
+            <li key={p.id} className="flex items-center gap-2 rounded-2xl bg-white/50 p-2">
+              <IconBubble icon={Icon} tone={toneFor(p.id)} />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm">{p.label}</p>
                 <p className="truncate text-xs text-muted-foreground">{p.value}</p>
@@ -119,7 +122,8 @@ export function PinnedSection({ onChanged }: { onChanged?: () => void }) {
         }}
       >
         <select
-          className="h-8 rounded-md border bg-background px-2 text-sm"
+          aria-label="Jenis"
+          className={selectClass}
           value={kind}
           onChange={(e) => {
             setKind(e.target.value as PinnedKind);
@@ -130,18 +134,18 @@ export function PinnedSection({ onChanged }: { onChanged?: () => void }) {
           <option value="folder">Folder</option>
           <option value="url">URL</option>
         </select>
-        <Input className="h-8 w-44" placeholder="Label" value={label} onChange={(e) => setLabel(e.target.value)} />
+        <Input className="w-44" aria-label="Label" placeholder="Label" value={label} onChange={(e) => setLabel(e.target.value)} />
         {kind === "url" ? (
-          <Input className="h-8 min-w-48 flex-1" placeholder="https://…" value={value} onChange={(e) => setValue(e.target.value)} />
+          <Input className="min-w-48 flex-1" aria-label="URL" placeholder="https://…" value={value} onChange={(e) => setValue(e.target.value)} />
         ) : (
           <>
-            <span className="min-w-48 flex-1 truncate rounded-md border px-2 py-1.5 text-sm">
+            <span className="min-w-48 flex-1 truncate rounded-xl border border-white/80 bg-white/60 px-3 py-2 text-sm">
               {value || <span className="text-muted-foreground">belum dipilih</span>}
             </span>
-            <Button type="button" size="sm" variant="outline" onClick={() => void browse()}>Pilih…</Button>
+            <Button type="button" variant="outline" onClick={() => void browse()}>Pilih…</Button>
           </>
         )}
-        <Button type="submit" size="sm">Tambah</Button>
+        <Button type="submit">Tambah</Button>
       </form>
       <div className="mt-1">
         <StatusText status={status} />

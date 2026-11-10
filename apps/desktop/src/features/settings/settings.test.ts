@@ -71,3 +71,12 @@ describe("normalizeSettings: sesi TA", () => {
     expect(normalizeSettings({ taPinnedId: "p1", taProjectId: "j1" })).toMatchObject({ taPinnedId: "p1", taProjectId: "j1" });
   });
 });
+
+describe("normalizeSettings: nama & target harian", () => {
+  it("default dan batas", () => {
+    expect(normalizeSettings(undefined)).toMatchObject({ displayName: null, dailyGoalMinutes: 180 });
+    expect(normalizeSettings({ dailyGoalMinutes: 5 }).dailyGoalMinutes).toBe(30);
+    expect(normalizeSettings({ dailyGoalMinutes: "240" }).dailyGoalMinutes).toBe(240);
+    expect(normalizeSettings({ displayName: "  Hilmi " }).displayName).toBe("Hilmi");
+  });
+});

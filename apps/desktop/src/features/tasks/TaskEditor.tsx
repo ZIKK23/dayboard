@@ -6,7 +6,7 @@ import { fromJakartaInput, toJakartaInput } from "@/lib/time";
 import { PRIORITY_LABEL, STATUS_LABEL, STATUS_ORDER, validateTask, type Priority, type TaskInput } from "./tasks";
 
 export const selectClass =
-  "h-9 rounded-md border border-input bg-transparent px-2 text-sm shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30";
+  "h-10 rounded-xl border border-white/80 bg-white/70 px-3 text-sm shadow-xs outline-none backdrop-blur-md transition focus-visible:border-sky-400 focus-visible:ring-[3px] focus-visible:ring-sky-400/30";
 
 /** Form edit task (judul, notes, project, prioritas, status, due). */
 export function TaskEditor({
@@ -42,7 +42,7 @@ export function TaskEditor({
 
   return (
     <form
-      className="space-y-2 rounded-md bg-muted/40 p-3"
+      className="space-y-2 rounded-2xl bg-white/70 p-3"
       onSubmit={(e) => {
         e.preventDefault();
         void save();
@@ -53,7 +53,7 @@ export function TaskEditor({
       <textarea
         aria-label="Catatan"
         placeholder="Catatan (opsional)"
-        className="min-h-16 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30"
+        className="min-h-16 w-full rounded-xl border border-white/80 bg-white/70 px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-sky-400 focus-visible:ring-[3px] focus-visible:ring-sky-400/30"
         value={t.notes}
         onChange={(e) => set("notes", e.target.value)}
       />

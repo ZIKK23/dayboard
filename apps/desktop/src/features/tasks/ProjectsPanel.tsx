@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Archive, ArchiveRestore, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, FolderKanban, Trash2 } from "lucide-react";
+import { IconBubble } from "@/components/IconBubble";
 import type { ProjectRow } from "@/lib/db";
 import { Button } from "@/components/ui/button";
 import { ConfirmButton } from "@/components/ConfirmButton";
@@ -26,8 +27,10 @@ export function ProjectsPanel({ projects, onChanged }: { projects: ProjectRow[];
   }
 
   return (
-    <section className="space-y-3 rounded-lg border p-4">
-      <h2 className="text-sm font-semibold">Project</h2>
+    <section className="glass rise space-y-3 rounded-[28px] p-5">
+      <h2 className="flex items-center gap-2 text-lg font-medium">
+        <IconBubble icon={FolderKanban} tone="indigo" /> Project
+      </h2>
       <form
         className="flex gap-2"
         onSubmit={(e) => {
@@ -39,15 +42,15 @@ export function ProjectsPanel({ projects, onChanged }: { projects: ProjectRow[];
           });
         }}
       >
-        <input type="color" aria-label="Warna project baru" className="h-9 w-10 rounded-md border" value={color} onChange={(e) => setColor(e.target.value)} />
+        <input type="color" aria-label="Warna project baru" className="h-10 w-11 cursor-pointer rounded-xl border border-white/80 bg-white/70 p-1" value={color} onChange={(e) => setColor(e.target.value)} />
         <Input placeholder="Nama project baru, mis. TA" value={name} onChange={(e) => setName(e.target.value)} />
-        <Button type="submit" size="sm" className="h-9">
+        <Button type="submit">
           Tambah
         </Button>
       </form>
       {error && <p className="text-xs text-destructive">{error}</p>}
       {projects.length > 0 && (
-        <ul className="divide-y rounded-md border">
+        <ul className="space-y-1">
           {projects.map((p) => (
             <ProjectItem key={`${p.id}-${p.updated_at}`} project={p} run={run} />
           ))}
@@ -63,11 +66,11 @@ function ProjectItem({ project: p, run }: { project: ProjectRow; run: (fn: () =>
     run(() => updateProject({ ...p, ...patch }, nowIso()));
 
   return (
-    <li className={p.archived ? "flex items-center gap-2 p-2 opacity-60" : "flex items-center gap-2 p-2"}>
+    <li className={p.archived ? "flex items-center gap-2 rounded-2xl bg-white/50 p-2 opacity-60" : "flex items-center gap-2 rounded-2xl bg-white/50 p-2"}>
       <input
         type="color"
         aria-label={`Warna ${p.name}`}
-        className="h-8 w-9 shrink-0 rounded border"
+        className="h-9 w-10 shrink-0 cursor-pointer rounded-lg border border-white/80 bg-white/70 p-0.5"
         value={p.color ?? DEFAULT_COLOR}
         onChange={(e) => void save({ color: e.target.value })}
       />
