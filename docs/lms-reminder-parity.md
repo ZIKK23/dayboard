@@ -3,7 +3,7 @@
 Syarat pensiun `lms-reminder` (PROJECT_PLAN.md section 6.4): dua bot jalan bersamaan **7 hari berturut-turut** tanpa selisih.
 Isi satu baris per hari. Jangan tempel isi pesan/deskripsi tugas di sini; cukup judul singkat atau jumlah.
 
-Mulai: tanggal deploy cron + deteksi tugas baru (lihat `git log`). Hari ke-7 = mulai + 6 hari.
+Mulai: **2026-11-10** (deploy `68e54e5`). Hari ke-7: **2026-11-16**.
 
 ## Cara cek harian (± 2 menit)
 1. Buka chat bot lama dan bot Dayboard di Telegram.
@@ -16,7 +16,7 @@ Mulai: tanggal deploy cron + deteksi tugas baru (lihat `git log`). Hari ke-7 = m
 
 | Hari | Tanggal | Reminder cocok? | Tugas baru / berubah cocok? | Selisih / catatan |
 |---|---|---|---|---|
-| 1 | | | | |
+| 1 | 10 Nov | | | Bot active terkirim 17:30 WIB |
 | 2 | | | | |
 | 3 | | | | |
 | 4 | | | | |

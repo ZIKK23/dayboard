@@ -259,7 +259,7 @@ Bot baru di Cloudflare Workers (D4) menggantikan `lms-reminder`.
 - [ ] Reminder 7 hari / 3 hari / 1 hari / 6 jam / 1 jam, masing-masing terkirim sekali.
 - [ ] Notifikasi tugas baru.
 - [ ] Notifikasi deadline berubah, dan catatan reminder di-reset.
-- [ ] Tidak spam saat first run.
+- [x] Tidak spam saat first run. (2026-11-10: seeding reminder + tugas baru di produksi tanpa banjir)
 - [ ] Peringatan data basi (> 3 hari, maksimal 1x per 24 jam).
 - [ ] Format pesan setara (judul, matkul, waktu WIB).
 - [ ] Jalan 7 hari paralel tanpa selisih dengan bot lama.
@@ -715,11 +715,12 @@ Hasil tiap task dicatat di `docs/spikes/<task>.md`. **Jangan tulis secret, token
   - 2026-11-10: kode selesai (D22). Endpoint lulus tes lokal (`wrangler dev` + D1 lokal): 401 tanpa/token salah, 400 body rusak, snapshot tersimpan, inbox → ack → hilang, ack ulang = 0. Desktop: `worker_request` (Rust), `botSync.ts`, `botSnapshot.ts` (+test), Settings "URL Worker bot" + "Device token bot". Review Fable diterapkan (ISO ketat, ukuran body dalam byte, prune command basi). Deploy 2026-11-10 (`89a36f5`). End-to-end ke Worker produksi lulus: snapshot D1 berisi 9 deadline, 0 task, 7 event agenda, dan menit fokus hari ini, sama dengan data lokal. Tombol **Tes** di Settings tidak lagi mencatat `sync` di `fetch_log`, jadi "Bot" di "Update terakhir" hanya naik saat snapshot benar-benar terkirim.
 - [x] Webhook `POST /telegram` (secret token header, whitelist chat id) dengan command `/today`, `/deadline`, `/add`.
   - 2026-11-10: kode selesai (D23), lulus tes lokal (`wrangler dev`): secret salah 401, chat lain diabaikan, `/add` masuk `inbox_commands` dan tampil di `/today` sebagai "Inbox (belum sinkron)", `/deadline` benar, format WIB di workerd cocok. Deploy `6060c57`. `TG_WEBHOOK_SECRET` diganti baru dan webhook didaftarkan (`setWebhook`, `allowed_updates: ["message"]`). Tes dari HP lulus: `/today` cocok dengan data laptop; `/add tes` masuk D1 → diterapkan desktop sebagai task #1 (inbox, sumber telegram) → di-ack → muncul di snapshot `tasks`. Menu command didaftarkan lewat BotFather `/setcommands`.
-- [ ] Cron `*/15`: morning brief 06.30 WIB, reminder deadline (port `lms-reminder`), dan peringatan basi.
-  - 2026-11-10: kode selesai (D25): `reminders.ts` (+test), `apps/bot/src/cron.ts` (+test di SQLite sungguhan), handler `scheduled`. **Belum:** deploy dan verifikasi di produksi (pesan "Bot active", lalu reminder/brief berikutnya).
-- [ ] Deteksi tugas baru/deadline berubah (D26: di cron, bukan saat `PUT /snapshot`).
-  - 2026-11-10: kode selesai: `deadlineChanges`/`seedNotified`/`pruneNotified` di `reminders.ts` (+test), bagian "changes" di `cron.ts` (+test SQLite). **Belum:** deploy dan verifikasi di produksi.
+- [x] Cron `*/15`: morning brief 06.30 WIB, reminder deadline (port `lms-reminder`), dan peringatan basi.
+  - 2026-11-10: kode selesai (D25): `reminders.ts` (+test), `apps/bot/src/cron.ts` (+test di SQLite sungguhan), handler `scheduled`. Deploy `f68bdd5`; run pertama produksi 2026-11-10 17:30 WIB: `reminders_seeded` terisi, threshold yang sudah lewat ditandai tanpa dikirim, pesan "Bot active" terkirim. Reminder/brief berikutnya diverifikasi selama uji paralel (`docs/lms-reminder-parity.md`).
+- [x] Deteksi tugas baru/deadline berubah (D26: di cron, bukan saat `PUT /snapshot`).
+  - 2026-11-10: kode selesai: `deadlineChanges`/`seedNotified`/`pruneNotified` di `reminders.ts` (+test), bagian "changes" di `cron.ts` (+test SQLite). Deploy `68e54e5`; seed produksi diam-diam: `notified_deadlines` berisi 9 entri = 9 deadline di snapshot.
 - [ ] Jalan paralel dengan `lms-reminder` sampai checklist 6.4 terpenuhi, lalu pensiunkan alur lama.
+  - Mulai 2026-11-10 (semua fitur kesetaraan sudah live). Log harian + langkah pensiun: `docs/lms-reminder-parity.md`. Paling cepat selesai 2026-11-16.
 
 ### Phase 3: Calendar, Tasks, Stats
 - [ ] Timeline hari/minggu gabungan event + deadline, plus slot kosong.
