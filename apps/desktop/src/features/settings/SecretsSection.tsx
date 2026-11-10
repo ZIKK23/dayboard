@@ -9,9 +9,10 @@ import { Section, StatusText } from "./Section";
 
 type Status = { ok: boolean; text: string } | null;
 
-// Tes Worker: GET /inbox tanpa efek samping (butuh URL + token dua-duanya).
+// Tes Worker: GET /inbox tanpa efek samping (butuh URL + token dua-duanya). Sengaja TIDAK dicatat
+// di fetch_log: "Bot" di "Update terakhir" hanya boleh naik saat snapshot benar-benar terkirim.
 const workerTest = {
-  source: "sync" as const,
+  source: null,
   run: async () => {
     await invoke<string>("worker_request", { method: "GET", path: "/inbox", body: null });
     return "Worker terhubung";
@@ -19,7 +20,7 @@ const workerTest = {
 };
 
 // Tes koneksi lewat command Rust. Hasilnya dicatat di fetch_log (pesan error tanpa URL).
-const TESTS: Record<SecretKey, { source: FetchSource; run: () => Promise<string> }> = {
+const TESTS: Record<SecretKey, { source: FetchSource | null; run: () => Promise<string> }> = {
   lms_ical_url: {
     source: "lms_ical",
     run: async () => {
@@ -85,10 +86,10 @@ function SecretRow({ secretKey, label, hint, optional }: { secretKey: SecretKey;
       const t = TESTS[secretKey];
       try {
         const result = await t.run();
-        await logFetch(t.source, true);
+        if (t.source) await logFetch(t.source, true);
         return `Koneksi OK: ${result}.`;
       } catch (e) {
-        await logFetch(t.source, false, String(e));
+        if (t.source) await logFetch(t.source, false, String(e));
         throw e;
       }
     });
