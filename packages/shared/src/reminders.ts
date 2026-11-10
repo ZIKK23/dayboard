@@ -4,7 +4,7 @@
 // yang lebih besar ikut ditandai terkirim. Kunci "terkirim" memuat due_at, jadi kalau deadline
 // berubah, catatan lama tidak cocok lagi dan reminder otomatis "reset".
 import { wibDayNumber } from "./deadlines";
-import { escapeHtml, formatDay, formatClock, formatDeadline, formatToday, type TodayInput } from "./format";
+import { escapeHtml, formatDay, formatClock, formatDeadline, formatToday, formatWib, type TodayInput } from "./format";
 import type { SnapshotDeadline } from "./types";
 
 const HOUR = 60 * 60_000;
@@ -94,4 +94,53 @@ export function formatStale(pushedAt: string | null): string {
 
 export function formatActivated(count: number): string {
   return `✅ Bot active. Watching ${count} deadline${count === 1 ? "" : "s"}.`;
+}
+
+// ---- tugas baru / deadline berubah (item P2 #5, setara lms-reminder) ----
+
+/** uid → due_at (ternormalisasi) yang terakhir sudah dikabarkan ke Telegram. Disimpan di meta D1. */
+export type NotifiedMap = Record<string, string>;
+
+export interface DeadlineChange {
+  kind: "new" | "changed";
+  deadline: SnapshotDeadline;
+  /** Due lama, khusus "changed". */
+  previousDueAt?: string;
+}
+
+/**
+ * Bandingkan snapshot dengan yang sudah dikabarkan. Deadline yang sudah lewat diabaikan.
+ * Deadline yang hilang dari snapshot (selesai/dikumpulkan) TIDAK dihapus dari peta, jadi kalau muncul
+ * lagi dengan due yang sama tidak dianggap baru.
+ */
+export function deadlineChanges(notified: NotifiedMap, deadlines: SnapshotDeadline[], now: string): DeadlineChange[] {
+  const t = Date.parse(now);
+  const out: DeadlineChange[] = [];
+  for (const d of [...deadlines].sort((a, b) => a.dueAt.localeCompare(b.dueAt))) {
+    if (Date.parse(d.dueAt) <= t) continue;
+    const prev = notified[d.uid];
+    if (prev === undefined) out.push({ kind: "new", deadline: d });
+    else if (prev !== normalizeDue(d.dueAt)) out.push({ kind: "changed", deadline: d, previousDueAt: prev });
+  }
+  return out;
+}
+
+/** Peta awal (run pertama): semua deadline saat ini dianggap sudah dikabarkan → tidak ada spam. */
+export function seedNotified(deadlines: SnapshotDeadline[]): NotifiedMap {
+  return Object.fromEntries(deadlines.map((d) => [d.uid, normalizeDue(d.dueAt)]));
+}
+
+/**
+ * Buang entri yang due-nya sudah lewat > 7 hari supaya peta tidak tumbuh terus. Cukup lama supaya
+ * perpanjangan deadline setelah lewat tetap terbaca "berubah", bukan "tugas baru".
+ */
+export function pruneNotified(map: NotifiedMap, now: string): NotifiedMap {
+  const limit = Date.parse(now) - 7 * DAY;
+  return Object.fromEntries(Object.entries(map).filter(([, due]) => Date.parse(due) >= limit));
+}
+
+export function formatChange(c: DeadlineChange): string {
+  if (c.kind === "new") return `🆕 <b>New assignment</b>\n\n${formatDeadline(c.deadline)}`;
+  const was = c.previousDueAt ? `\n<i>was ${escapeHtml(formatWib(c.previousDueAt))}</i>` : "";
+  return `✏️ <b>Deadline changed</b>\n\n${formatDeadline(c.deadline)}${was}`;
 }

@@ -93,6 +93,66 @@ describe("runCron", () => {
     expect(sent.some((t) => t.startsWith("⚠️"))).toBe(true);
   });
 
+  it("tugas baru & deadline berubah: run pertama diam, berikutnya dikabarkan sekali", async () => {
+    const { db, sent } = setup([deadline(20 * H)]);
+    const send = async (t: string) => (sent.push(t), true);
+    await runCron(db, send, NOON);
+    expect(sent.some((t) => t.startsWith("🆕") || t.startsWith("✏️"))).toBe(false);
+
+    const added = { uid: "u9", title: "Essay", course: "BD", dueAt: at(NOON, 100 * H) };
+    db.raw
+      .prepare("UPDATE snapshot SET json = ? WHERE kind = 'deadlines'")
+      .run(JSON.stringify([deadline(30 * H), added]));
+    const t2 = at(NOON, 15 * 60_000);
+    await runCron(db, send, t2);
+    await runCron(db, send, at(t2, 15 * 60_000));
+    expect(sent.filter((t) => t.startsWith("🆕"))).toHaveLength(1);
+    expect(sent.filter((t) => t.startsWith("✏️"))).toHaveLength(1);
+  });
+
+  it("kabar tugas baru yang gagal terkirim dicoba lagi", async () => {
+    const { db, sent } = setup([deadline(200 * H)]);
+    await runCron(db, async () => true, NOON); // seed
+    const added = { uid: "u2", title: "Essay", course: null, dueAt: at(NOON, 100 * H) };
+    db.raw.prepare("UPDATE snapshot SET json = ? WHERE kind = 'deadlines'").run(JSON.stringify([deadline(200 * H), added]));
+    await runCron(db, async () => false, at(NOON, 15 * 60_000));
+    await runCron(db, async (t) => (sent.push(t), true), at(NOON, 30 * 60_000));
+    await runCron(db, async (t) => (sent.push(t), true), at(NOON, 45 * 60_000));
+    expect(sent.filter((t) => t.startsWith("🆕"))).toHaveLength(1);
+  });
+
+  it("snapshot kosong tidak di-seed → push pertama berisi tidak membanjiri", async () => {
+    const { db, sent } = setup([]);
+    const send = async (t: string) => (sent.push(t), true);
+    await runCron(db, send, NOON);
+    db.raw.prepare("UPDATE snapshot SET json = ? WHERE kind = 'deadlines'").run(JSON.stringify([deadline(20 * H), { ...deadline(100 * H), uid: "u2" }]));
+    await runCron(db, send, at(NOON, 15 * 60_000));
+    expect(sent.filter((t) => t.startsWith("🆕") || t.startsWith("⏳"))).toHaveLength(0);
+    expect(sent.at(-1)).toBe("✅ Bot active. Watching 2 deadlines.");
+  });
+
+  it("meta rusak → seed ulang diam-diam, bukan macet", async () => {
+    const { db, sent } = setup([deadline(100 * H)]);
+    db.raw.prepare("INSERT INTO meta (key, value) VALUES ('notified_deadlines', '{rusak')").run();
+    db.raw.prepare("INSERT INTO meta (key, value) VALUES ('reminders_seeded', 'x')").run();
+    await runCron(db, async (t) => (sent.push(t), true), NOON);
+    expect(sent.some((t) => t.startsWith("🆕"))).toBe(false);
+    const row = db.raw.prepare("SELECT value FROM meta WHERE key = 'notified_deadlines'").all()[0] as { value: string };
+    expect(JSON.parse(row.value)).toHaveProperty("u1");
+  });
+
+  it("deadline hilang (selesai) lalu muncul lagi dengan due sama → tidak diumumkan ulang", async () => {
+    const { db, sent } = setup([deadline(100 * H)]);
+    const send = async (t: string) => (sent.push(t), true);
+    await runCron(db, send, NOON);
+    const set = (json: string) => db.raw.prepare("UPDATE snapshot SET json = ? WHERE kind = 'deadlines'").run(json);
+    set(JSON.stringify([{ ...deadline(200 * H), uid: "other", title: "Other" }]));
+    await runCron(db, send, at(NOON, 15 * 60_000));
+    set(JSON.stringify([{ ...deadline(200 * H), uid: "other", title: "Other" }, deadline(100 * H)]));
+    await runCron(db, send, at(NOON, 30 * 60_000));
+    expect(sent.filter((t) => t.includes("<b>Quiz</b>") && t.startsWith("🆕"))).toHaveLength(0);
+  });
+
   it("morning brief 06:30 WIB sekali per hari", async () => {
     const { db, sent } = setup([]);
     const send = async (t: string) => (sent.push(t), true);

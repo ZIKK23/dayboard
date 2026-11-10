@@ -1,9 +1,15 @@
-// Cron */15 (section 6.1): reminder deadline, morning brief 06:30 WIB, peringatan data basi.
+// Cron */15 (section 6.1): tugas baru / deadline berubah, reminder deadline, morning brief 06:30 WIB,
+// peringatan data basi.
 // Logika keputusan murni ada di @dayboard/shared (reminders.ts); di sini cuma baca/tulis D1 + kirim.
 // Prinsip: tandai "terkirim" HANYA setelah Telegram menjawab ok, supaya pesan yang gagal dicoba lagi
 // di putaran berikutnya.
 import {
+  deadlineChanges,
   dueReminders,
+  formatChange,
+  pruneNotified,
+  seedNotified,
+  type NotifiedMap,
   formatActivated,
   formatBrief,
   formatReminder,
@@ -56,6 +62,18 @@ async function readMeta(db: D1Database): Promise<Map<string, string>> {
   return new Map(results.map((r) => [r.key, r.value]));
 }
 
+/** Peta `notified_deadlines` dari meta; null kalau belum ada atau rusak (→ seed ulang). */
+function parseNotified(raw: string | undefined): NotifiedMap | null {
+  if (!raw) return null;
+  try {
+    const v: unknown = JSON.parse(raw);
+    if (typeof v !== "object" || v === null || Array.isArray(v)) return null;
+    return Object.values(v).every((x) => typeof x === "string") ? (v as NotifiedMap) : null;
+  } catch {
+    return null;
+  }
+}
+
 const setMeta = (db: D1Database, key: string, value: string) =>
   db.prepare("INSERT INTO meta (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(key, value);
 
@@ -71,6 +89,30 @@ async function section(name: string, fn: () => Promise<void>): Promise<void> {
 export async function runCron(db: D1Database, send: Send, now: string): Promise<void> {
   const [{ data, pushedAt }, meta] = await Promise.all([readSnapshot(db), readMeta(db)]);
 
+  // ---- tugas baru / deadline berubah ----
+  // Dideteksi di cron (bukan saat PUT /snapshot) supaya pesan yang gagal terkirim dicoba lagi.
+  await section("changes", async () => {
+    // Snapshot tanpa deadline belum dipakai sebagai patokan (mis. LMS belum diisi): kalau di-seed
+    // kosong, push berikutnya akan mengabarkan SEMUA deadline sebagai tugas baru.
+    if (!pushedAt || data.deadlines.length === 0) return;
+    const save = (m: NotifiedMap) => setMeta(db, "notified_deadlines", JSON.stringify(m)).run();
+    const map = parseNotified(meta.get("notified_deadlines"));
+    if (!map) {
+      // Run pertama (atau meta rusak): semua deadline saat ini dianggap sudah dikabarkan, tanpa spam.
+      await save(seedNotified(data.deadlines));
+      return;
+    }
+    let current = map;
+    for (const c of deadlineChanges(current, data.deadlines, now)) {
+      if (!(await send(formatChange(c)))) continue;
+      // Simpan per pesan: kalau run mati di tengah, yang sudah terkirim tidak dikirim ulang.
+      current = { ...current, [c.deadline.uid]: normalizeDue(c.deadline.dueAt) };
+      await save(current);
+    }
+    const pruned = pruneNotified(current, now);
+    if (Object.keys(pruned).length !== Object.keys(current).length) await save(pruned);
+  });
+
   // ---- reminder deadline ----
   await section("reminder", async () => {
     if (!pushedAt) return;
@@ -83,6 +125,8 @@ export async function runCron(db: D1Database, send: Send, now: string): Promise<
     );
     const due = dueReminders(data.deadlines, sent, now);
 
+    // Sama dengan seeding "changes": snapshot kosong belum jadi patokan, jangan seed dulu.
+    if (!meta.has("reminders_seeded") && data.deadlines.length === 0) return;
     if (!meta.has("reminders_seeded")) {
       // Run pertama: jangan banjiri chat dengan reminder yang sudah dikirim lms-reminder.
       // Threshold yang SUDAH terlewati ditandai tanpa dikirim; threshold berikutnya jalan normal.

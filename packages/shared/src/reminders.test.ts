@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  deadlineChanges,
   dueReminders,
+  formatChange,
+  pruneNotified,
+  seedNotified,
   formatActivated,
   formatReminder,
   formatStale,
@@ -92,5 +96,47 @@ describe("pesan", () => {
     expect(formatStale("2026-11-06T03:00:00.000Z")).toContain("since Fri, 6 Nov 10:00 WIB");
     expect(formatStale(null)).toContain("(never)");
     expect(formatActivated(1)).toBe("✅ Bot active. Watching 1 deadline.");
+  });
+});
+
+describe("deadlineChanges", () => {
+  const d = (uid: string, inMs: number) => dl(uid, inMs);
+  it("baru, berubah, sama, lewat", () => {
+    const a = d("a", 20 * H);
+    const b = d("b", 30 * H);
+    const notified = seedNotified([a, b]);
+    const moved = { ...b, dueAt: at(40 * H) };
+    const out = deadlineChanges(notified, [a, moved, d("c", 50 * H), d("old", -H)], NOW);
+    expect(out.map((c) => [c.kind, c.deadline.uid])).toEqual([
+      ["changed", "b"],
+      ["new", "c"],
+    ]);
+    expect(out[0]!.previousDueAt).toBe(b.dueAt);
+  });
+
+  it("format waktu beda tapi instan sama → tidak berubah", () => {
+    const notified = { a: "2026-11-11T00:00:00.000Z" };
+    expect(deadlineChanges(notified, [{ ...d("a", 0), dueAt: "2026-11-11T00:00:00Z" }], NOW)).toEqual([]);
+  });
+
+  it("hilang lalu muncul lagi dengan due sama → bukan tugas baru", () => {
+    const a = d("a", 20 * H);
+    const notified = seedNotified([a]);
+    expect(deadlineChanges(notified, [], NOW)).toEqual([]);
+    expect(deadlineChanges(notified, [a], NOW)).toEqual([]);
+  });
+
+  it("prune entri yang lewat > 7 hari", () => {
+    expect(pruneNotified({ a: at(-169 * H), b: at(-167 * H), c: at(H) }, NOW)).toEqual({ b: at(-167 * H), c: at(H) });
+  });
+
+  it("pesan setara lms-reminder", () => {
+    const x = { uid: "x", title: "Essay", course: "BD", dueAt: "2026-11-12T16:59:00.000Z" };
+    expect(formatChange({ kind: "new", deadline: x })).toBe(
+      "🆕 <b>New assignment</b>\n\n<b>Essay</b>\n📚 BD\n⏰ Thu, 12 Nov 2026 23:59 WIB",
+    );
+    expect(formatChange({ kind: "changed", deadline: x, previousDueAt: "2026-11-11T16:59:00.000Z" })).toBe(
+      "✏️ <b>Deadline changed</b>\n\n<b>Essay</b>\n📚 BD\n⏰ Thu, 12 Nov 2026 23:59 WIB\n<i>was Wed, 11 Nov 2026 23:59 WIB</i>",
+    );
   });
 });
