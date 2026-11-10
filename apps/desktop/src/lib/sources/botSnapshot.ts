@@ -9,7 +9,7 @@ import { summarize } from "@/features/timer/runtime";
 
 export const AGENDA_DAYS = 7;
 
-const title = (t: string) => clipText(t) ?? "(tanpa judul)";
+const title = (t: string) => clipText(t) ?? "(untitled)";
 
 export function buildSnapshot(input: {
   deadlines: DeadlineListRow[];

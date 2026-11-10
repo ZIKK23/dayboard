@@ -21,16 +21,16 @@ export function FocusWeekCard({
   const max = Math.max(goalMinutes, ...days.map((d) => d.minutes));
   const total = formatHours(totalMinutes);
   return (
-    <Card title="Fokus minggu ini" icon={BarChart3} tone="violet" index={index} onOpen={onOpen} openLabel="Buka Timer">
+    <Card title="Focus this week" icon={BarChart3} tone="violet" index={index} onOpen={onOpen} openLabel="Open Timer">
       <p className="-mt-1 mb-3 flex items-baseline gap-1.5">
         <span className="text-4xl font-light tabular-nums">{total.value}</span>
-        <span className="text-muted-foreground">{total.unit === "j" ? "jam" : "menit"} total</span>
+        <span className="text-muted-foreground">{total.unit === "h" ? "hours" : "min"} total</span>
       </p>
       <ol className="flex min-h-40 flex-1 gap-1.5">
         {days.map((d, i) => {
           const h = d.minutes === 0 ? 0 : Math.max(6, (d.minutes / max) * 100);
           return (
-            <li key={d.start} className="flex min-w-0 flex-1 flex-col items-center justify-end gap-1.5" title={`${d.label}: ${d.minutes} menit`}>
+            <li key={d.start} className="flex min-w-0 flex-1 flex-col items-center justify-end gap-1.5" title={`${d.label}: ${d.minutes} min`}>
               <span
                 className={cn(
                   "text-[11px] tabular-nums",

@@ -74,7 +74,7 @@ describe("handleTelegram", () => {
     } as unknown as D1Database;
     const res = await handleTelegram(update("/add x"), env(db), NOW);
     expect(res.status).toBe(200);
-    expect(((await res.json()) as { text: string }).text).toContain("Gagal");
+    expect(((await res.json()) as { text: string }).text).toContain("Couldn't process");
   });
 
   it("/add kosong → contoh format, tidak menyimpan", async () => {
@@ -87,7 +87,7 @@ describe("handleTelegram", () => {
   it("/today dari snapshot kosong, teks biasa → bantuan", async () => {
     const { db } = fakeDb();
     const today = (await (await handleTelegram(update("/today"), env(db), NOW)).json()) as { text: string };
-    expect(today.text).toContain("belum pernah sinkron");
+    expect(today.text).toContain("never synced");
     const help = (await (await handleTelegram(update("halo"), env(db), NOW)).json()) as { text: string };
     expect(help.text).toBe(HELP);
   });

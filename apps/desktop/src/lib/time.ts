@@ -27,7 +27,7 @@ export function jakartaDayRange(nowIsoValue: string, offsetDays = 0): { start: s
   return { start: new Date(startMs).toISOString(), end: new Date(startMs + DAY_MS).toISOString() };
 }
 
-const dateFmt = new Intl.DateTimeFormat("id-ID", {
+const dateFmt = new Intl.DateTimeFormat("en-GB", {
   timeZone: TIME_ZONE,
   weekday: "long",
   day: "numeric",
@@ -35,14 +35,14 @@ const dateFmt = new Intl.DateTimeFormat("id-ID", {
   year: "numeric",
 });
 
-const timeFmt = new Intl.DateTimeFormat("id-ID", {
+const timeFmt = new Intl.DateTimeFormat("en-GB", {
   timeZone: TIME_ZONE,
   hour: "2-digit",
   minute: "2-digit",
   hourCycle: "h23",
 });
 
-/** "Senin, 9 Nov 2026" */
+/** "Monday, 9 Nov 2026" */
 export function formatDate(iso: string): string {
   const parts = Object.fromEntries(dateFmt.formatToParts(new Date(iso)).map((p) => [p.type, p.value]));
   return `${parts.weekday}, ${parts.day} ${parts.month} ${parts.year}`;
@@ -54,23 +54,23 @@ export function formatTime(iso: string): string {
   return `${parts.hour}:${parts.minute}`;
 }
 
-/** "Senin, 9 Nov 2026 07:00" */
+/** "Monday, 9 Nov 2026 07:00" */
 export function formatDateTime(iso: string): string {
   return `${formatDate(iso)} ${formatTime(iso)}`;
 }
 
 /**
- * Label relatif untuk "update terakhir": "baru saja", "5 menit lalu", "3 jam lalu",
- * "kemarin 21:00", atau tanggal lengkap kalau lebih lama.
+ * Label relatif untuk "update terakhir": "just now", "5 min ago", "3 h ago",
+ * "yesterday 21:00", atau tanggal lengkap kalau lebih lama.
  */
 export function formatRelative(iso: string, nowIsoValue: string): string {
   const diffMs = Date.parse(nowIsoValue) - Date.parse(iso);
   const minutes = Math.floor(diffMs / 60_000);
-  if (minutes < 1) return "baru saja";
-  if (minutes < 60) return `${minutes} menit lalu`;
-  if (jakartaDateKey(iso) === jakartaDateKey(nowIsoValue)) return `${Math.floor(minutes / 60)} jam lalu`;
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  if (jakartaDateKey(iso) === jakartaDateKey(nowIsoValue)) return `${Math.floor(minutes / 60)} h ago`;
   if (jakartaDateKey(iso) === jakartaDateKey(jakartaDayRange(nowIsoValue, -1).start)) {
-    return `kemarin ${formatTime(iso)}`;
+    return `yesterday ${formatTime(iso)}`;
   }
   return formatDateTime(iso);
 }
@@ -87,25 +87,33 @@ export function fromJakartaInput(value: string): string | null {
   return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
 }
 
-export type SkyPeriod = "pagi" | "siang" | "sore" | "malam";
+export type SkyPeriod = "morning" | "afternoon" | "evening" | "night";
 
 /** Jam WIB (0–23) dari ISO UTC. */
 export function jakartaHour(iso: string): number {
   return new Date(Date.parse(iso) + WIB_OFFSET_MS).getUTCHours();
 }
 
-/** Periode langit WIB: pagi 04–10, siang 10–15, sore 15–18, malam 18–04. */
+/** Periode langit WIB: morning 04–10, afternoon 10–15, evening 15–18, night 18–04. */
 export function skyPeriod(nowIsoValue: string): SkyPeriod {
   const h = jakartaHour(nowIsoValue);
-  if (h >= 4 && h < 10) return "pagi";
-  if (h >= 10 && h < 15) return "siang";
-  if (h >= 15 && h < 18) return "sore";
-  return "malam";
+  if (h >= 4 && h < 10) return "morning";
+  if (h >= 10 && h < 15) return "afternoon";
+  if (h >= 15 && h < 18) return "evening";
+  return "night";
 }
 
-/** "Selamat pagi, Hilmi" atau "Selamat pagi" kalau nama kosong. */
+// "Good night" dalam bahasa Inggris berarti pamit, jadi periode malam tetap disapa "Good evening".
+const GREETING: Record<SkyPeriod, string> = {
+  morning: "Good morning",
+  afternoon: "Good afternoon",
+  evening: "Good evening",
+  night: "Good evening",
+};
+
+/** "Good morning, Hilmi" atau "Good morning" kalau nama kosong. */
 export function greeting(period: SkyPeriod, name: string | null): string {
-  return name?.trim() ? `Selamat ${period}, ${name.trim()}` : `Selamat ${period}`;
+  return name?.trim() ? `${GREETING[period]}, ${name.trim()}` : GREETING[period];
 }
 
 /** Senin 00:00 WIB minggu ini (ISO UTC). */

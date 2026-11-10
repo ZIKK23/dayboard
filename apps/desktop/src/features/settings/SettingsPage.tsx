@@ -10,7 +10,7 @@ import { TaSection } from "./TaSection";
 export function SettingsPage() {
   const [pinnedVersion, setPinnedVersion] = useState(0);
   return (
-    <Page title="Settings" icon={Settings} tone="indigo" subtitle="Sumber data, timer, quick access, dan mata kuliah">
+    <Page title="Settings" icon={Settings} tone="indigo" subtitle="Data sources, timer, quick access, and courses">
       <div className="mx-auto max-w-4xl space-y-4">
         <SecretsSection />
         <GeneralSection />

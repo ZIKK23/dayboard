@@ -32,13 +32,13 @@ describe("jakartaDayRange", () => {
   });
 });
 
-describe("format (Asia/Jakarta, bahasa Indonesia)", () => {
+describe("format (Asia/Jakarta, bahasa Inggris)", () => {
   it("deadline Moodle 16:59Z tampil 23:59 WIB", () => {
     expect(formatTime("2026-11-27T16:59:00Z")).toBe("23:59");
-    expect(formatDate("2026-11-27T16:59:00Z")).toBe("Jumat, 27 Nov 2026");
+    expect(formatDate("2026-11-27T16:59:00Z")).toBe("Friday, 27 Nov 2026");
   });
   it("kuliah 07:00 WIB = 00:00Z", () => {
-    expect(formatDateTime("2026-11-09T00:00:00Z")).toBe("Senin, 9 Nov 2026 07:00");
+    expect(formatDateTime("2026-11-09T00:00:00Z")).toBe("Monday, 9 Nov 2026 07:00");
   });
   it("jam setelah tengah malam WIB tidak tampil 24:xx", () => {
     expect(formatTime("2026-11-08T17:05:00Z")).toBe("00:05");
@@ -48,19 +48,19 @@ describe("format (Asia/Jakarta, bahasa Indonesia)", () => {
 describe("formatRelative", () => {
   const now = "2026-11-09T05:00:00Z"; // Senin 9 Nov 12:00 WIB
   it("di bawah 1 menit", () => {
-    expect(formatRelative("2026-11-09T04:59:30Z", now)).toBe("baru saja");
+    expect(formatRelative("2026-11-09T04:59:30Z", now)).toBe("just now");
   });
   it("menit", () => {
-    expect(formatRelative("2026-11-09T04:15:00Z", now)).toBe("45 menit lalu");
+    expect(formatRelative("2026-11-09T04:15:00Z", now)).toBe("45 min ago");
   });
   it("jam, masih hari yang sama di WIB", () => {
-    expect(formatRelative("2026-11-09T01:30:00Z", now)).toBe("3 jam lalu");
+    expect(formatRelative("2026-11-09T01:30:00Z", now)).toBe("3 h ago");
   });
   it("kemarin (WIB)", () => {
-    expect(formatRelative("2026-11-08T14:00:00Z", now)).toBe("kemarin 21:00");
+    expect(formatRelative("2026-11-08T14:00:00Z", now)).toBe("yesterday 21:00");
   });
   it("lebih lama → tanggal lengkap", () => {
-    expect(formatRelative("2026-11-06T02:00:00Z", now)).toBe("Jumat, 6 Nov 2026 09:00");
+    expect(formatRelative("2026-11-06T02:00:00Z", now)).toBe("Friday, 6 Nov 2026 09:00");
   });
 });
 
@@ -77,16 +77,16 @@ describe("toJakartaInput / fromJakartaInput", () => {
 
 describe("skyPeriod / greeting / jakartaWeekStart", () => {
   it("periode berdasarkan jam WIB", () => {
-    expect(skyPeriod("2026-11-08T21:00:00.000Z")).toBe("pagi"); // 04:00 WIB
-    expect(skyPeriod("2026-11-09T02:59:00.000Z")).toBe("pagi"); // 09:59
-    expect(skyPeriod("2026-11-09T03:00:00.000Z")).toBe("siang"); // 10:00
-    expect(skyPeriod("2026-11-09T08:00:00.000Z")).toBe("sore"); // 15:00
-    expect(skyPeriod("2026-11-09T11:00:00.000Z")).toBe("malam"); // 18:00
-    expect(skyPeriod("2026-11-08T20:59:00.000Z")).toBe("malam"); // 03:59
+    expect(skyPeriod("2026-11-08T21:00:00.000Z")).toBe("morning"); // 04:00 WIB
+    expect(skyPeriod("2026-11-09T02:59:00.000Z")).toBe("morning"); // 09:59
+    expect(skyPeriod("2026-11-09T03:00:00.000Z")).toBe("afternoon"); // 10:00
+    expect(skyPeriod("2026-11-09T08:00:00.000Z")).toBe("evening"); // 15:00
+    expect(skyPeriod("2026-11-09T11:00:00.000Z")).toBe("night"); // 18:00
+    expect(skyPeriod("2026-11-08T20:59:00.000Z")).toBe("night"); // 03:59
   });
   it("sapaan dengan dan tanpa nama", () => {
-    expect(greeting("siang", " Hilmi ")).toBe("Selamat siang, Hilmi");
-    expect(greeting("malam", null)).toBe("Selamat malam");
+    expect(greeting("afternoon", " Hilmi ")).toBe("Good afternoon, Hilmi");
+    expect(greeting("night", null)).toBe("Good evening");
   });
   it("awal minggu = Senin 00:00 WIB", () => {
     // Senin 9 Nov 10:00 WIB

@@ -6,11 +6,11 @@ import { invoke } from "@tauri-apps/api/core";
 export type SecretKey = "lms_ical_url" | "gcal_ical_url" | "moodle_ws_token" | "worker_url" | "device_token";
 
 export const SECRETS: { key: SecretKey; label: string; hint: string; optional?: boolean }[] = [
-  { key: "lms_ical_url", label: "URL iCal LMS", hint: "Moodle → Calendar → Export calendar → Get calendar URL" },
-  { key: "gcal_ical_url", label: "Alamat rahasia iCal Google", hint: "Google Calendar → Settings → kalender → Secret address in iCal format" },
-  { key: "moodle_ws_token", label: "Token Moodle WS", hint: "Lihat docs/spikes/moodle-ws.md", optional: true },
-  { key: "worker_url", label: "URL Worker bot", hint: "https://<nama>.workers.dev (Phase 2, sync ke Telegram)", optional: true },
-  { key: "device_token", label: "Device token bot", hint: "Sama dengan secret DEVICE_TOKEN di Worker", optional: true },
+  { key: "lms_ical_url", label: "LMS iCal URL", hint: "Moodle → Calendar → Export calendar → Get calendar URL" },
+  { key: "gcal_ical_url", label: "Google iCal secret address", hint: "Google Calendar → Settings → your calendar → Secret address in iCal format" },
+  { key: "moodle_ws_token", label: "Moodle WS token", hint: "See docs/spikes/moodle-ws.md", optional: true },
+  { key: "worker_url", label: "Bot Worker URL", hint: "https://<name>.workers.dev (Phase 2, syncs to Telegram)", optional: true },
+  { key: "device_token", label: "Bot device token", hint: "Same as the DEVICE_TOKEN secret on the Worker", optional: true },
 ];
 
 export function secretStatus(key: SecretKey): Promise<boolean> {

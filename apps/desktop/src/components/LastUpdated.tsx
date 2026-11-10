@@ -6,7 +6,7 @@ import { useSync } from "@/components/SyncProvider";
 // LMS sukses lewat WS maupun iCal fallback sama-sama dihitung.
 const SOURCES: { sources: FetchSource[]; label: string }[] = [
   { sources: ["lms_ws", "lms_ical"], label: "LMS" },
-  { sources: ["gcal_ical"], label: "Kalender" },
+  { sources: ["gcal_ical"], label: "Calendar" },
   { sources: ["sync"], label: "Bot" },
 ];
 
@@ -49,7 +49,7 @@ export function LastUpdated() {
       {rows.map(({ label, at }) => (
         <div key={label} className="flex justify-between gap-2">
           <dt>{label}</dt>
-          <dd className="truncate">{at ? formatRelative(at, now) : "belum pernah"}</dd>
+          <dd className="truncate">{at ? formatRelative(at, now) : "never"}</dd>
         </div>
       ))}
     </dl>

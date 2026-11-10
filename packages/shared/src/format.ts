@@ -16,7 +16,7 @@ const short = (s: string, n = 80) => {
   return escapeHtml(chars.length > n ? `${chars.slice(0, n - 1).join("")}…` : s);
 };
 
-const fmt = new Intl.DateTimeFormat("id-ID", {
+const fmt = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Jakarta",
   weekday: "short",
   day: "numeric",
@@ -33,13 +33,13 @@ function parts(iso: string): Record<string, string> {
   return out;
 }
 
-/** "Kam, 12 Nov 2026 23:59 WIB" */
+/** "Thu, 12 Nov 2026 23:59 WIB" */
 export function formatWib(iso: string): string {
   const p = parts(iso);
   return `${p.weekday}, ${p.day} ${p.month} ${p.year} ${p.hour}:${p.minute} WIB`;
 }
 
-/** "Kam, 12 Nov" */
+/** "Thu, 12 Nov" */
 export function formatDay(iso: string): string {
   const p = parts(iso);
   return `${p.weekday}, ${p.day} ${p.month}`;
@@ -53,15 +53,15 @@ export function formatClock(iso: string): string {
 
 /** Blok satu deadline, sama dengan `fmt()` di lms-reminder. */
 export function formatDeadline(d: SnapshotDeadline): string {
-  return `<b>${escapeHtml(d.title)}</b>\n📚 ${escapeHtml(d.course ?? "Tanpa matkul")}\n⏰ ${formatWib(d.dueAt)}`;
+  return `<b>${escapeHtml(d.title)}</b>\n📚 ${escapeHtml(d.course ?? "No course")}\n⏰ ${formatWib(d.dueAt)}`;
 }
 
-/** "update terakhir: Sel, 10 Nov 10:15 (5 menit lalu)". Wajib ada di tiap pesan berbasis snapshot (6.3). */
+/** "last updated: Tue, 10 Nov 10:15 (5 min ago)". Wajib ada di tiap pesan berbasis snapshot (6.3). */
 export function formatLastUpdate(pushedAt: string | null, now: string): string {
-  if (!pushedAt) return "<i>update terakhir: belum pernah sinkron dari laptop</i>";
+  if (!pushedAt) return "<i>last updated: never synced from the laptop</i>";
   const mins = Math.max(0, Math.round((Date.parse(now) - Date.parse(pushedAt)) / 60_000));
-  const ago = mins < 60 ? `${mins} menit lalu` : mins < 48 * 60 ? `${Math.round(mins / 60)} jam lalu` : `${Math.round(mins / 1440)} hari lalu`;
-  return `<i>update terakhir: ${formatDay(pushedAt)} ${formatClock(pushedAt)} (${ago})</i>`;
+  const ago = mins < 60 ? `${mins} min ago` : mins < 48 * 60 ? `${Math.round(mins / 60)} h ago` : `${Math.round(mins / 1440)} days ago`;
+  return `<i>last updated: ${formatDay(pushedAt)} ${formatClock(pushedAt)} (${ago})</i>`;
 }
 
 const upcoming = (deadlines: SnapshotDeadline[], now: string) =>
@@ -80,7 +80,7 @@ function taskLine(t: SnapshotTask): string {
 }
 
 function eventLine(e: SnapshotEvent): string {
-  const time = e.allDay ? "Seharian" : `${formatClock(e.startAt)}–${formatClock(e.endAt)}`;
+  const time = e.allDay ? "All day" : `${formatClock(e.startAt)}–${formatClock(e.endAt)}`;
   const where = e.location ? ` · ${short(e.location, 40)}` : "";
   return `• ${time} ${short(e.title)}${where}`;
 }
@@ -116,22 +116,21 @@ export function formatToday({ data, pushedAt, pendingAdds, now }: TodayInput): s
   const lines = [`☀️ <b>${formatDay(now)}</b>`];
 
   const events = eventsToday(data.agenda, now);
-  lines.push("", "📅 <b>Agenda</b>", ...(events.length ? events.slice(0, 8).map(eventLine) : ["Kosong"]));
-  if (events.length > 8) lines.push(`…dan ${events.length - 8} lagi`);
-  if (events.length > 8) lines.push(`…dan ${events.length - 8} lagi`);
+  lines.push("", "📅 <b>Agenda</b>", ...(events.length ? events.slice(0, 8).map(eventLine) : ["Nothing scheduled"]));
+  if (events.length > 8) lines.push(`…and ${events.length - 8} more`);
 
   const week = upcoming(data.deadlines, now).filter((d) => daysUntil(d.dueAt, now) <= 7);
-  lines.push("", "⏰ <b>Deadline 7 hari</b>", ...(week.length ? week.slice(0, 5).map((d) => deadlineLine(d, now)) : ["Aman, tidak ada"]));
-  if (week.length > 5) lines.push(`…dan ${week.length - 5} lagi (/deadline)`);
+  lines.push("", "⏰ <b>Deadlines in 7 days</b>", ...(week.length ? week.slice(0, 5).map((d) => deadlineLine(d, now)) : ["All clear, none"]));
+  if (week.length > 5) lines.push(`…and ${week.length - 5} more (/deadline)`);
 
   const prio = priorityOf(data.tasks, now);
-  if (prio.length) lines.push("", "✅ <b>Task prioritas</b>", ...prio.slice(0, 5).map(taskLine));
+  if (prio.length) lines.push("", "✅ <b>Priority tasks</b>", ...prio.slice(0, 5).map(taskLine));
   if (pendingAdds.length) {
-    lines.push("", "📥 <b>Inbox (belum sinkron)</b>", ...pendingAdds.slice(0, 5).map((t) => `• ${short(t)}`));
-    if (pendingAdds.length > 5) lines.push(`…dan ${pendingAdds.length - 5} lagi`);
+    lines.push("", "📥 <b>Inbox (not synced yet)</b>", ...pendingAdds.slice(0, 5).map((t) => `• ${short(t)}`));
+    if (pendingAdds.length > 5) lines.push(`…and ${pendingAdds.length - 5} more`);
   }
 
-  if (data.focusToday.minutes > 0) lines.push("", `🎯 Fokus hari ini: ${data.focusToday.minutes} menit`);
+  if (data.focusToday.minutes > 0) lines.push("", `🎯 Focus today: ${data.focusToday.minutes} min`);
   lines.push("", formatLastUpdate(pushedAt, now));
   return lines.join("\n");
 }
@@ -139,10 +138,10 @@ export function formatToday({ data, pushedAt, pendingAdds, now }: TodayInput): s
 /** Balasan /deadline: semua deadline yang belum lewat (maks. 15). */
 export function formatDeadlineList(deadlines: SnapshotDeadline[], pushedAt: string | null, now: string): string {
   const list = upcoming(deadlines, now);
-  const lines = ["📌 <b>Deadline</b>", ""];
-  if (!list.length) lines.push("Tidak ada deadline aktif. 🎉");
+  const lines = ["📌 <b>Deadlines</b>", ""];
+  if (!list.length) lines.push("No active deadlines. 🎉");
   else lines.push(...list.slice(0, 15).map((d) => deadlineLine(d, now)));
-  if (list.length > 15) lines.push(`…dan ${list.length - 15} lagi`);
+  if (list.length > 15) lines.push(`…and ${list.length - 15} more`);
   lines.push("", formatLastUpdate(pushedAt, now));
   return lines.join("\n");
 }

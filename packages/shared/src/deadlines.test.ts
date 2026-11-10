@@ -38,11 +38,11 @@ describe("deadlineUrgency (batas hari WIB)", () => {
 
 describe("urgencyLabel", () => {
   it("label sesuai kategori", () => {
-    expect(urgencyLabel("2026-11-09T01:00:00.000Z", NOW)).toBe("Lewat");
-    expect(urgencyLabel("2026-11-09T16:59:00.000Z", NOW)).toBe("Hari ini");
-    expect(urgencyLabel("2026-11-10T16:59:00.000Z", NOW)).toBe("Besok");
-    expect(urgencyLabel("2026-11-12T16:59:00.000Z", NOW)).toBe("H-3");
-    expect(urgencyLabel("2026-11-15T16:59:00.000Z", NOW)).toBe("Minggu ini");
+    expect(urgencyLabel("2026-11-09T01:00:00.000Z", NOW)).toBe("Overdue");
+    expect(urgencyLabel("2026-11-09T16:59:00.000Z", NOW)).toBe("Today");
+    expect(urgencyLabel("2026-11-10T16:59:00.000Z", NOW)).toBe("Tomorrow");
+    expect(urgencyLabel("2026-11-12T16:59:00.000Z", NOW)).toBe("In 3 days");
+    expect(urgencyLabel("2026-11-15T16:59:00.000Z", NOW)).toBe("This week");
     expect(urgencyLabel("2026-12-01T16:59:00.000Z", NOW)).toBeNull();
   });
 });

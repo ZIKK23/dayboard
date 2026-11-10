@@ -42,19 +42,19 @@ describe("format dasar", () => {
   });
 
   it("waktu WIB", () => {
-    expect(formatWib("2026-11-12T16:59:00.000Z")).toBe("Kam, 12 Nov 2026 23:59 WIB");
+    expect(formatWib("2026-11-12T16:59:00.000Z")).toBe("Thu, 12 Nov 2026 23:59 WIB");
   });
 
   it("deadline setara lms-reminder", () => {
     expect(formatDeadline({ uid: "u", title: "Kuis <1>", course: null, dueAt: "2026-11-12T16:59:00.000Z" })).toBe(
-      "<b>Kuis &lt;1&gt;</b>\n📚 Tanpa matkul\n⏰ Kam, 12 Nov 2026 23:59 WIB",
+      "<b>Kuis &lt;1&gt;</b>\n📚 No course\n⏰ Thu, 12 Nov 2026 23:59 WIB",
     );
   });
 
   it("update terakhir", () => {
-    expect(formatLastUpdate(null, NOW)).toContain("belum pernah sinkron");
-    expect(formatLastUpdate("2026-11-10T02:55:00.000Z", NOW)).toBe("<i>update terakhir: Sel, 10 Nov 09:55 (5 menit lalu)</i>");
-    expect(formatLastUpdate("2026-11-07T03:00:00.000Z", NOW)).toContain("(3 hari lalu)");
+    expect(formatLastUpdate(null, NOW)).toContain("never synced");
+    expect(formatLastUpdate("2026-11-10T02:55:00.000Z", NOW)).toBe("<i>last updated: Tue, 10 Nov 09:55 (5 min ago)</i>");
+    expect(formatLastUpdate("2026-11-07T03:00:00.000Z", NOW)).toContain("(3 days ago)");
   });
 });
 
@@ -103,13 +103,13 @@ describe("formatToday", () => {
         focusToday: { minutes: 45 },
       }),
     });
-    expect(text).toContain("☀️ <b>Sel, 10 Nov</b>");
+    expect(text).toContain("☀️ <b>Tue, 10 Nov</b>");
     expect(text).toContain("• 08:00–10:00 Kuliah · R.1");
-    expect(text).toContain("• <b>Tugas</b> · Basis Data\n   Sel, 10 Nov 2026 23:59 WIB · Hari ini");
+    expect(text).toContain("• <b>Tugas</b> · Basis Data\n   Tue, 10 Nov 2026 23:59 WIB · Today");
     expect(text).toContain("• 🔴 #7 Task 7 · TA");
     expect(text).toContain("• Beli &lt;kertas&gt;");
-    expect(text).toContain("Fokus hari ini: 45 menit");
-    expect(text).toContain("update terakhir");
+    expect(text).toContain("Focus today: 45 min");
+    expect(text).toContain("last updated");
   });
 
   it("muat 4096 walau agenda padat dan judul maksimal", () => {
@@ -133,7 +133,7 @@ describe("formatToday", () => {
       pendingAdds: Array.from({ length: 20 }, () => "a".repeat(500)),
       data: data({ agenda, deadlines, tasks }),
     });
-    expect(text).toContain("…dan 22 lagi");
+    expect(text).toContain("…and 22 more");
     expect(parsedLength(text)).toBeLessThan(4096);
   });
 
@@ -146,10 +146,10 @@ describe("formatToday", () => {
 
   it("kosong", () => {
     const text = formatToday({ now: NOW, pushedAt: null, pendingAdds: [], data: data() });
-    expect(text).toContain("Kosong");
-    expect(text).toContain("Aman, tidak ada");
-    expect(text).not.toContain("Task prioritas");
-    expect(text).toContain("belum pernah sinkron");
+    expect(text).toContain("Nothing scheduled");
+    expect(text).toContain("All clear, none");
+    expect(text).not.toContain("Priority tasks");
+    expect(text).toContain("never synced");
   });
 });
 
@@ -164,8 +164,8 @@ describe("formatDeadlineList", () => {
     const past = { uid: "p", title: "Lewat", course: null, dueAt: "2026-11-09T00:00:00.000Z" };
     const text = formatDeadlineList([past, ...many], null, NOW);
     expect(text).not.toContain("Lewat</b>");
-    expect(text).toContain("…dan 2 lagi");
-    expect(formatDeadlineList([], null, NOW)).toContain("Tidak ada deadline aktif");
+    expect(text).toContain("…and 2 more");
+    expect(formatDeadlineList([], null, NOW)).toContain("No active deadlines");
   });
 
   it("muat di batas 4096 karakter Telegram walau judul maksimal", () => {

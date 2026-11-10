@@ -36,7 +36,7 @@ function occurrence(item: ICAL.Event, start: ICAL.Time, end: ICAL.Time, recurren
   return {
     uid: item.uid,
     recurrenceId,
-    title: text(item.summary) ?? "(tanpa judul)",
+    title: text(item.summary) ?? "(untitled)",
     startAt: toIso(start),
     // Event tanpa DTEND: all-day dianggap 1 hari, event berjam dianggap 0 menit.
     endAt: toIso(end ?? start),

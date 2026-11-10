@@ -30,13 +30,13 @@ describe("validatePinned", () => {
   it("URL harus http(s)", () => {
     expect(validatePinned({ label: "Drive", kind: "url", value: "https://drive.google.com/x" })).toBeNull();
     expect(validatePinned({ label: "x", kind: "url", value: "file:///C:/a" })).toMatch(/http/);
-    expect(validatePinned({ label: "x", kind: "url", value: "bukan url" })).toMatch(/tidak valid/);
+    expect(validatePinned({ label: "x", kind: "url", value: "bukan url" })).toMatch(/Invalid/);
   });
   it("file/folder harus path absolut Windows", () => {
     expect(validatePinned({ label: "TA", kind: "folder", value: "C:\\Users\\me\\TA" })).toBeNull();
     expect(validatePinned({ label: "TA", kind: "file", value: "\\\\server\\share\\a.docx" })).toBeNull();
-    expect(validatePinned({ label: "TA", kind: "file", value: "relatif\\a.docx" })).toMatch(/absolut/);
-    expect(validatePinned({ label: "TA", kind: "folder", value: "" })).toMatch(/Pilih/);
+    expect(validatePinned({ label: "TA", kind: "file", value: "relatif\\a.docx" })).toMatch(/absolute/);
+    expect(validatePinned({ label: "TA", kind: "folder", value: "" })).toMatch(/Pick/);
   });
 });
 

@@ -21,7 +21,7 @@ export function cacheRange(now: string): { start: string; end: string } {
 async function run(): Promise<CalendarFetchResult> {
   const now = nowIso();
   if (!(await invoke<boolean>("secret_status", { key: "gcal_ical_url" }))) {
-    return { ok: false, count: 0, error: "URL iCal Google belum diisi di Settings", at: now };
+    return { ok: false, count: 0, error: "Google iCal URL not set in Settings", at: now };
   }
   try {
     const ics = await invoke<string>("fetch_ical", { source: "gcal_ical" });
@@ -30,7 +30,7 @@ async function run(): Promise<CalendarFetchResult> {
     try {
       events = expandCalendar(ics, start, end);
     } catch {
-      throw new Error("iCal tidak bisa di-parse");
+      throw new Error("couldn't parse iCal");
     }
     for (const e of events) {
       await execute(

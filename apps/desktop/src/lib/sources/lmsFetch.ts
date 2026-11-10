@@ -32,7 +32,7 @@ async function ws<T>(fn: string, params: Record<string, string> = {}): Promise<T
   try {
     return JSON.parse(body) as T;
   } catch {
-    throw new Error("respons WS tidak valid");
+    throw new Error("invalid WS response");
   }
 }
 
@@ -56,7 +56,7 @@ async function fetchIcalItems(): Promise<LmsItem[]> {
   try {
     return parseLmsIcal(text);
   } catch {
-    throw new Error("iCal tidak bisa di-parse");
+    throw new Error("couldn't parse iCal");
   }
 }
 
@@ -159,7 +159,7 @@ async function run(): Promise<LmsFetchResult> {
 
   // Fallback iCal: token tidak ada, kedaluwarsa, atau WS gagal.
   if (!(await invoke<boolean>("secret_status", { key: "lms_ical_url" }))) {
-    return result({ ok: false, source: null, count: 0, error: wsError ?? "Sumber LMS belum diisi di Settings", tokenInvalid });
+    return result({ ok: false, source: null, count: 0, error: wsError ?? "LMS source not set in Settings", tokenInvalid });
   }
   try {
     const items = await fetchIcalItems();

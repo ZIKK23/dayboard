@@ -32,7 +32,7 @@ import { Kala } from "@/features/kala/Kala";
 import { deadlineBreakdown, formatHours, todayChecklist, weeklyFocus, type ChecklistItem } from "./stats";
 
 const KIND_ICON = { file: File, folder: Folder, url: Globe } as const;
-const PERIOD_ICON = { pagi: Sunrise, siang: Sun, sore: Sunset, malam: Moon } as const;
+const PERIOD_ICON = { morning: Sunrise, afternoon: Sun, evening: Sunset, night: Moon } as const;
 const WEEK_MS = 7 * 24 * 60 * 60_000;
 
 export function TodayPage() {
@@ -98,16 +98,16 @@ export function TodayPage() {
   /** Buka file TA utama di app default (Word), lalu mulai timer berlabel TA. */
   async function startTa() {
     if (!taFile) {
-      setError("File TA utama belum dipilih. Atur di Settings → Sesi TA.");
+      setError("No main TA file picked yet. Set it in Settings → TA session.");
       return;
     }
     await openPinned(taFile);
     if (timerBusy) {
-      setNotice("File TA dibuka. Timer sudah berjalan, jadi sesi baru tidak dimulai.");
+      setNotice("TA file opened. Timer is already running, so no new session was started.");
       return;
     }
     await timer.start({ label: "TA", projectId: settings.taProjectId });
-    setNotice("File TA dibuka dan sesi fokus TA dimulai.");
+    setNotice("TA file opened and TA focus session started.");
   }
 
   async function toggle(item: ChecklistItem) {
@@ -132,18 +132,18 @@ export function TodayPage() {
             </div>
           </div>
           <div className="flex flex-wrap gap-x-10 gap-y-4">
-            <StatNumber icon={Timer} tone="violet" value={weekTotal.value} unit={weekTotal.unit} label="Fokus minggu ini" onClick={() => navigate("timer")} />
-            <StatNumber icon={CalendarClock} tone="rose" value={breakdown.week + breakdown.overdue} label="Deadline 7 hari" onClick={() => navigate("deadlines")} />
-            <StatNumber icon={CheckCircle2} tone="emerald" value={activeTasks} label="Task aktif" onClick={() => navigate("tasks")} />
+            <StatNumber icon={Timer} tone="violet" value={weekTotal.value} unit={weekTotal.unit} label="Focus this week" onClick={() => navigate("timer")} />
+            <StatNumber icon={CalendarClock} tone="rose" value={breakdown.week + breakdown.overdue} label="Deadlines in 7 days" onClick={() => navigate("deadlines")} />
+            <StatNumber icon={CheckCircle2} tone="emerald" value={activeTasks} label="Active tasks" onClick={() => navigate("tasks")} />
           </div>
         </div>
         <SegmentedBar
-          emptyLabel="Belum ada deadline LMS. Sinkron dulu lewat tombol di kanan atas."
+          emptyLabel="No LMS deadlines yet. Sync first with the button at the top right."
           segments={[
-            { key: "finished", label: "Selesai", value: breakdown.finished, className: "bg-night text-night-foreground" },
-            { key: "week", label: "≤ 7 hari", value: breakdown.week, className: "bg-sun text-sun-foreground" },
-            { key: "later", label: "Nanti", value: breakdown.later, className: "bg-white/70 text-slate-700 bg-[repeating-linear-gradient(135deg,transparent_0_6px,rgb(14_165_233/0.12)_6px_12px)]" },
-            { key: "overdue", label: "Lewat", value: breakdown.overdue, className: "bg-rose-200 text-rose-900" },
+            { key: "finished", label: "Done", value: breakdown.finished, className: "bg-night text-night-foreground" },
+            { key: "week", label: "≤ 7 days", value: breakdown.week, className: "bg-sun text-sun-foreground" },
+            { key: "later", label: "Later", value: breakdown.later, className: "bg-white/70 text-slate-700 bg-[repeating-linear-gradient(135deg,transparent_0_6px,rgb(14_165_233/0.12)_6px_12px)]" },
+            { key: "overdue", label: "Overdue", value: breakdown.overdue, className: "bg-rose-200 text-rose-900" },
           ]}
         />
       </section>
@@ -154,22 +154,22 @@ export function TodayPage() {
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {/* Sesi TA + quick links */}
-        <Card title="Sesi TA" icon={BookOpen} tone="amber" index={0}>
+        <Card title="TA session" icon={BookOpen} tone="amber" index={0}>
           <p className="mb-1 truncate text-sm text-muted-foreground" title={taFile?.value}>
-            {taFile ? taFile.label : "File TA belum dipilih"}
+            {taFile ? taFile.label : "No TA file picked"}
           </p>
           <p className="mb-4 text-sm">
-            <span className="text-2xl font-light tabular-nums">{taMinutes}</span> <span className="text-muted-foreground">menit TA minggu ini</span>
+            <span className="text-2xl font-light tabular-nums">{taMinutes}</span> <span className="text-muted-foreground">TA minutes this week</span>
           </p>
           <Button variant="sun" size="lg" className="w-full" onClick={() => void act(startTa)}>
-            <Play /> Mulai sesi TA
+            <Play /> Start TA session
           </Button>
           <div className="mt-5 border-t border-white/70 pt-4">
             <p className="mb-2 flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
               <Link2 className="size-3.5" /> Quick links
             </p>
             {pinned.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Tambah di Settings → Quick access.</p>
+              <p className="text-sm text-muted-foreground">Add some in Settings → Quick access.</p>
             ) : (
               <div className="grid grid-cols-2 gap-2">
                 {pinned.map((p) => (
@@ -202,10 +202,10 @@ export function TodayPage() {
         />
 
         {/* Deadline 7 hari */}
-        <Card title="Deadline 7 hari" icon={CalendarClock} tone="rose" index={4} className="md:col-span-2 lg:col-span-1" onOpen={() => navigate("deadlines")} openLabel="Buka Deadlines">
+        <Card title="Deadlines in 7 days" icon={CalendarClock} tone="rose" index={4} className="md:col-span-2 lg:col-span-1" onOpen={() => navigate("deadlines")} openLabel="Open Deadlines">
           {upcoming.length === 0 ? (
-            <EmptyState icon={CalendarClock} tone="emerald" title="Aman!">
-              Tidak ada deadline dalam 7 hari.
+            <EmptyState icon={CalendarClock} tone="emerald" title="All clear!">
+              No deadlines in the next 7 days.
             </EmptyState>
           ) : (
             <ul className="-mx-1 max-h-[26rem] space-y-1 overflow-y-auto">
@@ -220,15 +220,15 @@ export function TodayPage() {
                       <p className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
                         {label && <Badge className={URGENCY_STYLE[urgency]}>{label}</Badge>}
                         <span className="truncate">
-                          {d.course_name ?? d.course_code ?? "Tanpa matkul"} · {formatDateTime(d.due_at)}
+                          {d.course_name ?? d.course_code ?? "No course"} · {formatDateTime(d.due_at)}
                         </span>
                       </p>
                     </div>
                     <Button
                       size="icon-sm"
                       variant="ghost"
-                      aria-label="Mulai fokus"
-                      title={timerBusy ? "Timer sedang berjalan" : "Mulai fokus"}
+                      aria-label="Start focus"
+                      title={timerBusy ? "Timer is running" : "Start focus"}
                       disabled={timerBusy}
                       onClick={() =>
                         void act(async () => {

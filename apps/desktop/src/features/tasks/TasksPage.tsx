@@ -99,12 +99,12 @@ export function TasksPage() {
       title="Tasks"
       icon={ListTodo}
       tone="emerald"
-      subtitle="Kerjaan TA, tugas, dan lainnya"
+      subtitle="TA work, assignments, and everything else"
       actions={
         <>
           <select aria-label="Filter project" className={selectClass} value={filter} onChange={(e) => setFilter(e.target.value)}>
-            <option value="all">Semua project</option>
-            <option value="none">Tanpa project</option>
+            <option value="all">All projects</option>
+            <option value="none">No project</option>
             {activeProjects.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
@@ -113,10 +113,10 @@ export function TasksPage() {
           </select>
           <label className="glass flex h-10 cursor-pointer items-center gap-2 rounded-xl px-3 text-sm">
             <input type="checkbox" className="size-4 accent-sky-600" checked={showDone} onChange={(e) => setShowDone(e.target.checked)} />
-            Selesai{doneCount > 0 && ` (${doneCount})`}
+            Done{doneCount > 0 && ` (${doneCount})`}
           </label>
           <Button variant={showProjects ? "night" : "outline"} onClick={() => setShowProjects((v) => !v)}>
-            <FolderKanban /> Project
+            <FolderKanban /> Projects
           </Button>
         </>
       }
@@ -137,17 +137,17 @@ export function TasksPage() {
             });
           }}
         >
-          <Input aria-label="Judul task baru" className="border-transparent bg-transparent shadow-none" placeholder="Tambah task, lalu Enter" value={title} onChange={(e) => setTitle(e.target.value)} />
+          <Input aria-label="New task title" className="border-transparent bg-transparent shadow-none" placeholder="Add a task, then hit Enter" value={title} onChange={(e) => setTitle(e.target.value)} />
           <Button type="submit" variant="sun" className="rounded-full">
-            <Plus /> Tambah
+            <Plus /> Add
           </Button>
         </form>
         {error && <p className="glass rounded-2xl px-4 py-2.5 text-sm text-destructive">{error}</p>}
 
         {groups.length === 0 && (
           <Card>
-            <EmptyState icon={ListTodo} tone="emerald" title="Belum ada task">
-              Ketik di atas untuk menambah task pertama.
+            <EmptyState icon={ListTodo} tone="emerald" title="No tasks yet">
+              Type above to add your first task.
             </EmptyState>
           </Card>
         )}
@@ -217,7 +217,7 @@ export function TasksPage() {
                           <Button
                             size="icon-sm"
                             variant="ghost"
-                            title={timerBusy ? "Timer sedang berjalan" : "Mulai fokus"}
+                            title={timerBusy ? "Timer is running" : "Start focus"}
                             className={cn(done && "invisible")}
                             disabled={timerBusy || done}
                             onClick={() => void act(() => startFocus(t))}
@@ -228,15 +228,15 @@ export function TasksPage() {
                             <Pencil />
                           </Button>
                           {done ? (
-                            <Button size="icon-sm" variant="ghost" title="Batal selesai" onClick={() => void act(() => setTaskStatus(t, "todo", nowIso()))}>
+                            <Button size="icon-sm" variant="ghost" title="Mark as not done" onClick={() => void act(() => setTaskStatus(t, "todo", nowIso()))}>
                               <Undo2 />
                             </Button>
                           ) : (
-                            <Button size="icon-sm" variant="ghost" title="Tandai selesai" onClick={() => void act(() => setTaskStatus(t, "done", nowIso()))}>
+                            <Button size="icon-sm" variant="ghost" title="Mark as done" onClick={() => void act(() => setTaskStatus(t, "done", nowIso()))}>
                               <Check />
                             </Button>
                           )}
-                          <ConfirmButton title="Hapus task" onConfirm={() => void act(() => deleteTask(t.id))}>
+                          <ConfirmButton title="Delete task" onConfirm={() => void act(() => deleteTask(t.id))}>
                             <Trash2 />
                           </ConfirmButton>
                         </div>

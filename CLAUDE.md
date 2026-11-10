@@ -45,7 +45,7 @@ Lihat PROJECT_PLAN.md section 10. Ringkasnya:
 - `packages/shared/src/`: logika murni yang dipakai desktop dan bot (tipe snapshot/command, urgensi deadline, threshold reminder, format pesan).
 
 ## Konvensi kode
-- Identifier dalam bahasa Inggris. Teks UI dan komentar dalam bahasa Indonesia.
+- Identifier, teks UI desktop, dan pesan bot Telegram dalam bahasa Inggris (D24). Komentar kode dalam bahasa Indonesia.
 - **Logika murni dipisah dari I/O.** Parser, state machine timer, perhitungan urgensi/reminder, dan diff deadline menerima input (termasuk `now`) sebagai parameter dan **wajib** punya test Vitest.
 - **Waktu:** disimpan sebagai TEXT ISO-8601 UTC, ditampilkan dalam Asia/Jakarta lewat `lib/time.ts`. Jangan format tanggal langsung di komponen.
 - **Timer:** sisa waktu selalu dihitung dari timestamp. `setInterval` cuma untuk re-render UI, bukan sumber waktu. Alarm akhir sesi dijalankan di Rust (`timer.rs`).

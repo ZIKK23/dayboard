@@ -20,7 +20,7 @@ fn is_backup_name(name: &str) -> bool {
 /// persis berpola backup, jadi file lain di folder itu aman. Mengembalikan jumlah file yang dihapus.
 #[tauri::command]
 fn backup_prune(dir: String, keep: usize) -> Result<usize, String> {
-    let entries = std::fs::read_dir(&dir).map_err(|e| format!("baca folder backup gagal: {}", e.kind()))?;
+    let entries = std::fs::read_dir(&dir).map_err(|e| format!("failed to read backup folder: {}", e.kind()))?;
     let mut names: Vec<String> = entries
         .filter_map(|e| e.ok())
         .filter(|e| e.file_type().map(|t| t.is_file()).unwrap_or(false))
@@ -32,7 +32,7 @@ fn backup_prune(dir: String, keep: usize) -> Result<usize, String> {
     let mut removed = 0;
     for name in names.iter().skip(keep) {
         std::fs::remove_file(std::path::Path::new(&dir).join(name))
-            .map_err(|e| format!("hapus backup lama gagal: {}", e.kind()))?;
+            .map_err(|e| format!("failed to delete old backup: {}", e.kind()))?;
         removed += 1;
     }
     Ok(removed)

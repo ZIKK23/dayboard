@@ -26,7 +26,7 @@ const KalaContext = createContext<KalaApi | null>(null);
 
 export function useKala(): KalaApi {
   const ctx = useContext(KalaContext);
-  if (!ctx) throw new Error("useKala harus dipakai di dalam KalaProvider");
+  if (!ctx) throw new Error("useKala must be used inside KalaProvider");
   return ctx;
 }
 

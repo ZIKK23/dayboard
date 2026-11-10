@@ -30,23 +30,23 @@ export function InterruptionDialog({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-sky-950/30 p-4 backdrop-blur-sm" role="dialog" aria-modal="true">
       <div className="glass-strong rise w-full max-w-md rounded-[28px] p-6">
         <IconBubble icon={CloudOff} tone="amber" size="lg" />
-        <h2 className="mt-3 text-xl font-medium">Sesi terputus {gapMinutes} menit</h2>
+        <h2 className="mt-3 text-xl font-medium">Session interrupted for {gapMinutes} min</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          Timer tidak berjalan sejak {formatTime(lastTickAt)} (laptop sleep atau app tertutup). Waktu yang hilang mau
-          diapakan?
+          Timer hasn't been running since {formatTime(lastTickAt)} (laptop slept or the app was closed). What should
+          happen to the missing time?
         </p>
         <div className="mt-5 flex flex-col gap-2">
           <Button autoFocus size="lg" variant="night" onClick={() => onChoose("cut")}>
             <Scissors />
-            Potong di {formatTime(lastTickAt)}
+            Cut at {formatTime(lastTickAt)}
           </Button>
           <Button size="lg" variant="outline" onClick={() => onChoose("counted")}>
             <Timer />
-            Hitung sebagai fokus
+            Count it as focus
           </Button>
           <Button size="lg" variant="outline" onClick={() => onChoose("resume")}>
             <Play />
-            Lanjutkan sisa waktu
+            Resume remaining time
           </Button>
         </div>
       </div>

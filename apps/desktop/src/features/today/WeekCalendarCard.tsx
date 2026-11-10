@@ -39,7 +39,7 @@ export function WeekCalendarCard({
   const hasAllDay = grid.allDay.some((d) => d.length > 0);
 
   return (
-    <Card title="Minggu ini" icon={CalendarDays} tone="teal" index={index} className={className} onOpen={onOpen} openLabel="Buka Deadlines">
+    <Card title="This week" icon={CalendarDays} tone="teal" index={index} className={className} onOpen={onOpen} openLabel="Open Deadlines">
       <div className="md:hidden">
         <AgendaList days={7} />
       </div>
@@ -64,7 +64,7 @@ export function WeekCalendarCard({
 
         {hasAllDay && (
           <div className="grid grid-cols-[2.25rem_repeat(7,minmax(0,1fr))] gap-1 pb-1">
-            <span className="self-center text-[10px] text-muted-foreground">Hari</span>
+            <span className="self-center text-[10px] text-muted-foreground">All day</span>
             {grid.allDay.map((list, i) => (
               <div key={i} className="min-w-0 space-y-0.5">
                 {list.map((e) => (

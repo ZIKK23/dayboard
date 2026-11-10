@@ -13,9 +13,9 @@ export interface TelegramEnv {
 
 export const HELP = [
   "<b>Dayboard</b>",
-  "/today — agenda, deadline 7 hari, task prioritas",
-  "/deadline — semua deadline aktif",
-  "/add &lt;judul&gt; — tambah task ke inbox laptop",
+  "/today — agenda, deadlines in 7 days, priority tasks",
+  "/deadline — all active deadlines",
+  "/add &lt;title&gt; — add a task to the laptop inbox",
 ].join("\n");
 
 /** "/add@DayboardBot Revisi bab 3" → { cmd: "add", arg: "Revisi bab 3" }. Bukan command → null. */
@@ -68,7 +68,7 @@ export async function handleTelegram(request: Request, env: TelegramEnv, now: st
   } catch (e) {
     // Tetap 200 supaya Telegram tidak mengulang, tapi user diberi tahu. Log cuma tipe error.
     console.error("telegram command gagal", e instanceof Error ? e.name : typeof e);
-    return reply(chatId, "⚠️ Gagal diproses, coba lagi sebentar.");
+    return reply(chatId, "⚠️ Couldn't process that, try again in a bit.");
   }
 }
 
@@ -91,13 +91,13 @@ async function runCommand(text: string, chatId: number, commandId: string, env: 
     }
     case "add": {
       const title = clipText(command.arg.replace(/\s+/g, " "));
-      if (!title) return reply(chatId, "Format: /add &lt;judul&gt;\nContoh: /add Revisi bab 3");
+      if (!title) return reply(chatId, "Format: /add &lt;title&gt;\nExample: /add Revise chapter 3");
       await env.DB.prepare(
         "INSERT INTO inbox_commands (id, type, payload, created_at) VALUES (?1, 'add', ?2, ?3) ON CONFLICT(id) DO NOTHING",
       )
         .bind(commandId, JSON.stringify({ title }), now)
         .run();
-      return reply(chatId, `📥 Masuk inbox: <b>${escapeHtml(title)}</b>\nTersinkron saat laptop online.`);
+      return reply(chatId, `📥 Added to inbox: <b>${escapeHtml(title)}</b>\nSyncs when the laptop is online.`);
     }
     default:
       return reply(chatId, HELP);

@@ -28,7 +28,7 @@ const TimerContext = createContext<TimerApi | null>(null);
 
 export function useTimer(): TimerApi {
   const ctx = useContext(TimerContext);
-  if (!ctx) throw new Error("useTimer harus dipakai di dalam TimerProvider");
+  if (!ctx) throw new Error("useTimer must be used inside TimerProvider");
   return ctx;
 }
 

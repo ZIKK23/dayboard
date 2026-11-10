@@ -29,23 +29,23 @@ export function ProjectsPanel({ projects, onChanged }: { projects: ProjectRow[];
   return (
     <section className="glass rise space-y-3 rounded-[28px] p-5">
       <h2 className="flex items-center gap-2 text-lg font-medium">
-        <IconBubble icon={FolderKanban} tone="indigo" /> Project
+        <IconBubble icon={FolderKanban} tone="indigo" /> Projects
       </h2>
       <form
         className="flex gap-2"
         onSubmit={(e) => {
           e.preventDefault();
-          if (!name.trim()) return setError("Nama project wajib diisi.");
+          if (!name.trim()) return setError("Project name is required.");
           void run(async () => {
             await createProject(name, color, nowIso());
             setName("");
           });
         }}
       >
-        <input type="color" aria-label="Warna project baru" className="h-10 w-11 cursor-pointer rounded-xl border border-white/80 bg-white/70 p-1" value={color} onChange={(e) => setColor(e.target.value)} />
-        <Input placeholder="Nama project baru, mis. TA" value={name} onChange={(e) => setName(e.target.value)} />
+        <input type="color" aria-label="New project color" className="h-10 w-11 cursor-pointer rounded-xl border border-white/80 bg-white/70 p-1" value={color} onChange={(e) => setColor(e.target.value)} />
+        <Input placeholder="New project name, e.g. TA" value={name} onChange={(e) => setName(e.target.value)} />
         <Button type="submit">
-          Tambah
+          Add
         </Button>
       </form>
       {error && <p className="text-xs text-destructive">{error}</p>}
@@ -69,13 +69,13 @@ function ProjectItem({ project: p, run }: { project: ProjectRow; run: (fn: () =>
     <li className={p.archived ? "flex items-center gap-2 rounded-2xl bg-white/50 p-2 opacity-60" : "flex items-center gap-2 rounded-2xl bg-white/50 p-2"}>
       <input
         type="color"
-        aria-label={`Warna ${p.name}`}
+        aria-label={`${p.name} color`}
         className="h-9 w-10 shrink-0 cursor-pointer rounded-lg border border-white/80 bg-white/70 p-0.5"
         value={p.color ?? DEFAULT_COLOR}
         onChange={(e) => void save({ color: e.target.value })}
       />
       <Input
-        aria-label={`Nama ${p.name}`}
+        aria-label={`${p.name} name`}
         className="h-8"
         value={name}
         onChange={(e) => setName(e.target.value)}
@@ -85,12 +85,12 @@ function ProjectItem({ project: p, run }: { project: ProjectRow; run: (fn: () =>
       <Button
         size="icon-sm"
         variant="ghost"
-        title={p.archived ? "Keluarkan dari arsip" : "Arsipkan"}
+        title={p.archived ? "Unarchive" : "Archive"}
         onClick={() => void save({ archived: p.archived ? 0 : 1 })}
       >
         {p.archived ? <ArchiveRestore /> : <Archive />}
       </Button>
-      <ConfirmButton title="Hapus project (task tetap ada, jadi tanpa project)" onConfirm={() => void run(() => deleteProject(p.id))}>
+      <ConfirmButton title="Delete project (tasks stay, just without a project)" onConfirm={() => void run(() => deleteProject(p.id))}>
         <Trash2 />
       </ConfirmButton>
     </li>

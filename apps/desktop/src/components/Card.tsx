@@ -46,8 +46,8 @@ export function Card({
             <button
               type="button"
               onClick={onOpen}
-              aria-label={openLabel ?? "Buka"}
-              title={openLabel ?? "Buka"}
+              aria-label={openLabel ?? "Open"}
+              title={openLabel ?? "Open"}
               className={cn(
                 "inline-flex size-9 shrink-0 items-center justify-center rounded-full transition hover:-translate-y-0.5 motion-reduce:transition-none",
                 night ? "bg-white/10 hover:bg-white/20" : "bg-white/80 shadow-xs hover:bg-white",

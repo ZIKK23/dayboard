@@ -33,7 +33,7 @@ function parseJson(body: string): unknown {
   try {
     return JSON.parse(body);
   } catch {
-    throw new Error("respons Worker bukan JSON");
+    throw new Error("Worker response is not JSON");
   }
 }
 

@@ -9,7 +9,7 @@ export function TimerNavBadge() {
   return (
     <span className="inline-flex items-center gap-1 font-mono text-xs tabular-nums opacity-90">
       <span aria-hidden className={`size-1.5 rounded-full ${color} ${state.kind === "focusing" ? "animate-pulse motion-reduce:animate-none" : ""}`} />
-      {state.kind === "paused" ? "jeda" : formatCountdown(displayRemainingMs(state, now))}
+      {state.kind === "paused" ? "paused" : formatCountdown(displayRemainingMs(state, now))}
     </span>
   );
 }

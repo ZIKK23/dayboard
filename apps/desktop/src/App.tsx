@@ -66,12 +66,12 @@ export default function App() {
         <SkyBackground period={period} />
         <div className="flex h-screen flex-col overflow-hidden">
           <header className="relative z-20 flex shrink-0 items-center gap-3 px-4 py-4 sm:px-6">
-            <button type="button" onClick={() => go("today")} className="flex items-center gap-2 rounded-full pr-2" aria-label="Dayboard, ke Today">
+            <button type="button" onClick={() => go("today")} className="flex items-center gap-2 rounded-full pr-2" aria-label="Dayboard, go to Today">
               <KalaAvatar />
               <span className="hidden text-xl font-medium tracking-tight md:inline">Dayboard</span>
             </button>
 
-            <nav aria-label="Navigasi utama" className="glass-strong mx-auto flex items-center gap-1 rounded-full p-1.5">
+            <nav aria-label="Main navigation" className="glass-strong mx-auto flex items-center gap-1 rounded-full p-1.5">
               {PILL_PAGES.map((id) => {
                 const { label, icon: Icon } = PAGES[id];
                 const active = page === id;
@@ -116,7 +116,7 @@ export default function App() {
 
           <main ref={mainRef} className="min-h-0 flex-1 overflow-y-auto">
             {dbError ? (
-              <div className="glass m-6 rounded-2xl p-6 text-sm text-destructive">Database gagal dibuka: {dbError}</div>
+              <div className="glass m-6 rounded-2xl p-6 text-sm text-destructive">Failed to open database: {dbError}</div>
             ) : (
               <NavProvider value={{ navigate: go, target }}>
                 <div key={page} className="animate-in fade-in duration-300 motion-reduce:animate-none">

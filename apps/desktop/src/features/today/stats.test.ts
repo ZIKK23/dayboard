@@ -90,7 +90,7 @@ describe("weeklyFocus", () => {
     );
     expect(days.map((d) => d.minutes)).toEqual([75, 45, 0, 0, 0, 0, 0]);
     expect(totalMinutes).toBe(120);
-    expect(days[2]).toMatchObject({ label: "Rab", isToday: true, isFuture: false });
+    expect(days[2]).toMatchObject({ label: "Wed", isToday: true, isFuture: false });
     expect(days[3].isFuture).toBe(true);
   });
 });
@@ -98,7 +98,7 @@ describe("weeklyFocus", () => {
 describe("formatHours", () => {
   it("menit di bawah 1 jam, jam dengan koma desimal", () => {
     expect(formatHours(45)).toEqual({ value: "45", unit: "m" });
-    expect(formatHours(366)).toEqual({ value: "6,1", unit: "j" });
+    expect(formatHours(366)).toEqual({ value: "6.1", unit: "h" });
   });
 });
 

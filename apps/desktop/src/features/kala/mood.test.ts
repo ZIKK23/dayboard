@@ -89,7 +89,7 @@ describe("kalaLine", () => {
   it("setiap mood punya baris, dan konteks ikut masuk", () => {
     const all = [0, 1, 2].map((s) => kalaLine("concern", ctx, s)).join(" ");
     expect(all).toContain("Basis Data");
-    expect([0, 1, 2].map((s) => kalaLine("goal", ctx, s)).join(" ")).toContain("3 jam");
+    expect([0, 1, 2].map((s) => kalaLine("goal", ctx, s)).join(" ")).toContain("3h goal");
   });
 });
 

@@ -25,9 +25,9 @@ export function SyncStatus() {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        aria-label="Status sinkronisasi"
+        aria-label="Sync status"
         aria-expanded={open}
-        title="Status sinkronisasi"
+        title="Sync status"
         className="glass-strong relative inline-flex size-11 items-center justify-center rounded-full transition hover:-translate-y-0.5 motion-reduce:transition-none"
       >
         {failed ? <CloudAlert className="size-5 text-amber-600" /> : <RefreshCw className={cn("size-5 text-sky-700", running && "animate-spin")} />}
@@ -35,14 +35,14 @@ export function SyncStatus() {
       </button>
       {open && (
         <div className="glass-strong rise absolute right-0 top-13 z-30 w-64 rounded-2xl p-4">
-          <p className="mb-2 text-sm font-medium">Update terakhir</p>
+          <p className="mb-2 text-sm font-medium">Last updated</p>
           <LastUpdated />
           {failed && (
             <div className="mt-2 space-y-0.5 text-xs text-amber-700">
-              {lms && !lms.ok && <p>LMS gagal: {lms.error}</p>}
-              {calendar && !calendar.ok && <p>Kalender gagal: {calendar.error}</p>}
-              {botFailed && <p>Sync bot gagal: {bot.error}</p>}
-              <p className="text-muted-foreground">Menampilkan data terakhir.</p>
+              {lms && !lms.ok && <p>LMS failed: {lms.error}</p>}
+              {calendar && !calendar.ok && <p>Calendar failed: {calendar.error}</p>}
+              {botFailed && <p>Bot sync failed: {bot.error}</p>}
+              <p className="text-muted-foreground">Showing last known data.</p>
             </div>
           )}
           <button
@@ -51,7 +51,7 @@ export function SyncStatus() {
             disabled={running}
             className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-sky-600 px-3 py-2 text-sm font-medium text-white transition hover:bg-sky-700 disabled:opacity-60"
           >
-            <RefreshCw className={cn("size-4", running && "animate-spin")} /> {running ? "Mengambil…" : "Refresh sekarang"}
+            <RefreshCw className={cn("size-4", running && "animate-spin")} /> {running ? "Fetching…" : "Refresh now"}
           </button>
         </div>
       )}

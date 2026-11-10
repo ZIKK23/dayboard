@@ -30,19 +30,19 @@ export function deadlineUrgency(dueIso: string, nowIso: string): Urgency {
   return "later";
 }
 
-/** Label badge singkat; null untuk "later" (tanpa badge). */
+/** Label badge singkat (bahasa Inggris, D24); null untuk "later" (tanpa badge). */
 export function urgencyLabel(dueIso: string, nowIso: string): string | null {
   switch (deadlineUrgency(dueIso, nowIso)) {
     case "overdue":
-      return "Lewat";
+      return "Overdue";
     case "today":
-      return "Hari ini";
+      return "Today";
     case "tomorrow":
-      return "Besok";
+      return "Tomorrow";
     case "soon":
-      return `H-${daysUntil(dueIso, nowIso)}`;
+      return `In ${daysUntil(dueIso, nowIso)} days`;
     case "week":
-      return "Minggu ini";
+      return "This week";
     case "later":
       return null;
   }

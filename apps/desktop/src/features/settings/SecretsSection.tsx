@@ -15,7 +15,7 @@ const workerTest = {
   source: null,
   run: async () => {
     await invoke<string>("worker_request", { method: "GET", path: "/inbox", body: null });
-    return "Worker terhubung";
+    return "Worker connected";
   },
 };
 
@@ -78,7 +78,7 @@ function SecretRow({ secretKey, label, hint, optional }: { secretKey: SecretKey;
     act(async () => {
       await secretSet(secretKey, value);
       setValue(""); // nilai tidak disimpan di state lebih lama dari perlu
-      return "Tersimpan di Credential Manager.";
+      return "Saved to Credential Manager.";
     });
 
   const test = () =>
@@ -87,7 +87,7 @@ function SecretRow({ secretKey, label, hint, optional }: { secretKey: SecretKey;
       try {
         const result = await t.run();
         if (t.source) await logFetch(t.source, true);
-        return `Koneksi OK: ${result}.`;
+        return `Connection OK: ${result}.`;
       } catch (e) {
         if (t.source) await logFetch(t.source, false, String(e));
         throw e;
@@ -97,7 +97,7 @@ function SecretRow({ secretKey, label, hint, optional }: { secretKey: SecretKey;
   const remove = () =>
     act(async () => {
       await secretDelete(secretKey);
-      return "Dihapus.";
+      return "Deleted.";
     });
 
   return (
@@ -105,10 +105,10 @@ function SecretRow({ secretKey, label, hint, optional }: { secretKey: SecretKey;
       <div className="flex items-center justify-between gap-2">
         <div>
           <span className="text-sm font-medium">{label}</span>
-          {optional && <span className="ml-1 text-xs text-muted-foreground">(opsional)</span>}
+          {optional && <span className="ml-1 text-xs text-muted-foreground">(optional)</span>}
         </div>
         <span className={saved ? "rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800" : "rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600"}>
-          {saved === null ? "…" : saved ? "tersimpan" : "belum"}
+          {saved === null ? "…" : saved ? "saved" : "not set"}
         </span>
       </div>
       <p className="text-xs text-muted-foreground">{hint}</p>
@@ -123,13 +123,13 @@ function SecretRow({ secretKey, label, hint, optional }: { secretKey: SecretKey;
           type="password"
           autoComplete="off"
           spellCheck={false}
-          placeholder={saved ? "Paste nilai baru untuk mengganti" : "Paste di sini"}
+          placeholder={saved ? "Paste a new value to replace" : "Paste here"}
           value={value}
           onChange={(e) => setValue(e.target.value)}
         />
-        <Button type="submit" disabled={busy || !value.trim()}>Simpan</Button>
-        <Button type="button" variant="outline" disabled={busy || !saved} onClick={() => void test()}>Tes</Button>
-        <Button type="button" variant="ghost" disabled={busy || !saved} onClick={() => void remove()}>Hapus</Button>
+        <Button type="submit" disabled={busy || !value.trim()}>Save</Button>
+        <Button type="button" variant="outline" disabled={busy || !saved} onClick={() => void test()}>Test</Button>
+        <Button type="button" variant="ghost" disabled={busy || !saved} onClick={() => void remove()}>Delete</Button>
       </form>
       <StatusText status={status} />
     </div>
@@ -142,8 +142,8 @@ export function SecretsSection() {
       icon={KeyRound}
       tone="amber"
       index={0}
-      title="Sumber data"
-      description="Disimpan di Windows Credential Manager, bukan di database. Nilainya tidak bisa ditampilkan lagi, hanya diganti atau dihapus."
+      title="Data sources"
+      description="Stored in Windows Credential Manager, not in the database. Values can't be shown again, only replaced or deleted."
     >
       <div className="space-y-2">
         {SECRETS.map((s) => (

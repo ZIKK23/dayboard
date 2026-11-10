@@ -13,7 +13,7 @@ pub const ALLOWED_KEYS: &[&str] = &["lms_ical_url", "gcal_ical_url", "moodle_ws_
 
 fn entry(key: &str) -> Result<keyring::Entry, String> {
     if !ALLOWED_KEYS.contains(&key) {
-        return Err(format!("key secret tidak dikenal: {key}"));
+        return Err(format!("unknown secret key: {key}"));
     }
     keyring::Entry::new(SERVICE, key).map_err(|e| format!("keyring: {e}"))
 }
@@ -31,7 +31,7 @@ pub fn read(key: &str) -> Result<Option<String>, String> {
 pub fn secret_set(key: String, value: String) -> Result<(), String> {
     let value = value.trim();
     if value.is_empty() {
-        return Err("nilai secret kosong".into());
+        return Err("secret value is empty".into());
     }
     entry(&key)?.set_password(value).map_err(|e| format!("keyring: {e}"))
 }

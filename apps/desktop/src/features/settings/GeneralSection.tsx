@@ -13,10 +13,10 @@ import { Section, StatusText } from "./Section";
 type NumberField = keyof typeof SETTING_LIMITS;
 
 const NUMBER_FIELDS: { field: NumberField; label: string }[] = [
-  { field: "focusMinutes", label: "Durasi fokus (menit)" },
-  { field: "breakMinutes", label: "Durasi istirahat (menit)" },
-  { field: "fetchIntervalMinutes", label: "Interval fetch LMS & kalender (menit)" },
-  { field: "dailyGoalMinutes", label: "Target fokus harian (menit)" },
+  { field: "focusMinutes", label: "Focus length (min)" },
+  { field: "breakMinutes", label: "Break length (min)" },
+  { field: "fetchIntervalMinutes", label: "LMS & calendar fetch interval (min)" },
+  { field: "dailyGoalMinutes", label: "Daily focus goal (min)" },
 ];
 
 export function GeneralSection() {
@@ -57,7 +57,7 @@ export function GeneralSection() {
       await (on ? enableAutostart() : disableAutostart());
       setAutostart(await autostartEnabled());
     } catch (e) {
-      setStatus({ ok: false, text: `Autostart gagal: ${String(e)}` });
+      setStatus({ ok: false, text: `Autostart failed: ${String(e)}` });
     }
   }
 
@@ -68,7 +68,7 @@ export function GeneralSection() {
       const next = normalizeSettings({ ...latest, ...form, backupDir, displayName });
       await saveSettings(next);
       fill(next); // tampilkan nilai setelah dijepit ke batas
-      setStatus({ ok: true, text: "Tersimpan." });
+      setStatus({ ok: true, text: "Saved." });
       // Folder backup baru langsung dicoba (kalau hari ini belum di-backup).
       if (next.backupDir) setBackup((await runDailyBackup()) ?? undefined);
     } catch (e) {
@@ -77,12 +77,12 @@ export function GeneralSection() {
   }
 
   async function pickBackupDir() {
-    const dir = await open({ directory: true, title: "Pilih folder backup database" });
+    const dir = await open({ directory: true, title: "Pick database backup folder" });
     if (typeof dir === "string") setBackupDir(dir);
   }
 
   return (
-    <Section title="Umum" icon={SlidersHorizontal} tone="sky" index={1}>
+    <Section title="General" icon={SlidersHorizontal} tone="sky" index={1}>
       <form
         className="space-y-3"
         onSubmit={(e) => {
@@ -92,9 +92,9 @@ export function GeneralSection() {
       >
         <label className="block space-y-1 text-sm">
           <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Smile className="size-3.5" /> Nama panggilan (untuk sapaan di Today)
+            <Smile className="size-3.5" /> Nickname (for the greeting on Today)
           </span>
-          <Input maxLength={40} placeholder="mis. Hilmi" value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
+          <Input maxLength={40} placeholder="e.g. Hilmi" value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
         </label>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {NUMBER_FIELDS.map(({ field, label }) => (
@@ -112,23 +112,23 @@ export function GeneralSection() {
         </div>
         <div className="space-y-1 text-sm">
           <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <HardDriveDownload className="size-3.5" /> Folder backup database (harian, mis. folder OneDrive)
+            <HardDriveDownload className="size-3.5" /> Database backup folder (daily, e.g. a OneDrive folder)
           </span>
           <div className="flex items-center gap-2">
             <span className="min-w-0 flex-1 truncate rounded-xl border border-white/80 bg-white/60 px-3 py-2 text-sm">
-              {backupDir ?? <span className="text-muted-foreground">belum dipilih</span>}
+              {backupDir ?? <span className="text-muted-foreground">not picked yet</span>}
             </span>
-            <Button type="button" variant="outline" onClick={() => void pickBackupDir()}>Pilih folder</Button>
+            <Button type="button" variant="outline" onClick={() => void pickBackupDir()}>Pick folder</Button>
             {backupDir && (
-              <Button type="button" variant="ghost" onClick={() => setBackupDir(null)}>Kosongkan</Button>
+              <Button type="button" variant="ghost" onClick={() => setBackupDir(null)}>Clear</Button>
             )}
           </div>
         </div>
         <p className="text-xs text-muted-foreground">
           {backup?.lastAt
-            ? `Backup terakhir: ${formatRelative(backup.lastAt, nowIso())}. Disimpan ${BACKUP_KEEP} file terbaru.`
-            : "Belum ada backup."}
-          {backup?.error && <span className="block text-destructive">Backup gagal: {backup.error}</span>}
+            ? `Last backup: ${formatRelative(backup.lastAt, nowIso())}. Keeping the ${BACKUP_KEEP} latest files.`
+            : "No backups yet."}
+          {backup?.error && <span className="block text-destructive">Backup failed: {backup.error}</span>}
         </p>
         <label className="flex w-fit cursor-pointer items-center gap-2 rounded-xl bg-white/50 px-3 py-2 text-sm">
           <Power className="size-4 text-emerald-600" />
@@ -139,10 +139,10 @@ export function GeneralSection() {
             disabled={autostart === null}
             onChange={(e) => void toggleAutostart(e.target.checked)}
           />
-          Jalankan Dayboard saat Windows login
+          Launch Dayboard when Windows logs in
         </label>
         <div className="flex items-center gap-3">
-          <Button type="submit">Simpan</Button>
+          <Button type="submit">Save</Button>
           <StatusText status={status} />
         </div>
       </form>

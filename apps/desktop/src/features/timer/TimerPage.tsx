@@ -20,17 +20,17 @@ import { listTodaySessions } from "./queries";
 import { useTimer } from "./TimerProvider";
 
 const STATUS: Record<"idle" | "focusing" | "paused" | "break", { text: string; icon: LucideIcon; cls: string }> = {
-  idle: { text: "Siap", icon: Sparkles, cls: "bg-white/80 text-slate-700" },
-  focusing: { text: "Fokus", icon: Brain, cls: "bg-sky-100 text-sky-800" },
-  paused: { text: "Dijeda", icon: Pause, cls: "bg-slate-200 text-slate-700" },
-  break: { text: "Istirahat", icon: Coffee, cls: "bg-emerald-100 text-emerald-800" },
+  idle: { text: "Ready", icon: Sparkles, cls: "bg-white/80 text-slate-700" },
+  focusing: { text: "Focus", icon: Brain, cls: "bg-sky-100 text-sky-800" },
+  paused: { text: "Paused", icon: Pause, cls: "bg-slate-200 text-slate-700" },
+  break: { text: "Break", icon: Coffee, cls: "bg-emerald-100 text-emerald-800" },
 };
 
 const REASON: Record<FocusEndReason, { text: string; icon: LucideIcon; tone: Tone }> = {
-  completed: { text: "selesai", icon: CheckCircle2, tone: "emerald" },
-  stopped: { text: "dihentikan", icon: CircleSlash, tone: "orange" },
-  interrupted_cut: { text: "terputus, dipotong", icon: Scissors, tone: "rose" },
-  interrupted_counted: { text: "terputus, dihitung", icon: Scissors, tone: "amber" },
+  completed: { text: "completed", icon: CheckCircle2, tone: "emerald" },
+  stopped: { text: "stopped", icon: CircleSlash, tone: "orange" },
+  interrupted_cut: { text: "interrupted, cut", icon: Scissors, tone: "rose" },
+  interrupted_counted: { text: "interrupted, counted", icon: Scissors, tone: "amber" },
 };
 
 export function TimerPage() {
@@ -65,7 +65,7 @@ export function TimerPage() {
   const goalPct = Math.min(100, Math.round((summary.minutes / settings.dailyGoalMinutes) * 100));
 
   return (
-    <Page title="Timer" icon={Timer} tone="sky" subtitle={`Fokus ${settings.focusMinutes} menit, istirahat ${settings.breakMinutes} menit. Ubah di Settings.`}>
+    <Page title="Timer" icon={Timer} tone="sky" subtitle={`Focus ${settings.focusMinutes} min, break ${settings.breakMinutes} min. Change it in Settings.`}>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Card index={0} className="items-center py-8 text-center">
           <span className={cn("mb-4 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium", status.cls)}>
@@ -90,48 +90,48 @@ export function TimerPage() {
                   void timer.start({ label }).then(() => setLabel(""));
                 }}
               >
-                <Input aria-label="Label sesi" placeholder="Label (opsional), mis. TA bab 3" value={label} onChange={(e) => setLabel(e.target.value)} />
+                <Input aria-label="Session label" placeholder="Label (optional), e.g. TA chapter 3" value={label} onChange={(e) => setLabel(e.target.value)} />
                 <Button type="submit" variant="night" disabled={!timer.ready}>
-                  <Play /> Mulai fokus
+                  <Play /> Start focus
                 </Button>
               </form>
             )}
             {state.kind === "focusing" && (
               <Button size="lg" variant="night" onClick={timer.pause}>
-                <Pause /> Jeda
+                <Pause /> Pause
               </Button>
             )}
             {state.kind === "paused" && (
               <Button size="lg" variant="sun" onClick={timer.resume}>
-                <Play /> Lanjut
+                <Play /> Resume
               </Button>
             )}
             {state.kind !== "idle" && (
               <Button size={state.kind === "break" ? "default" : "lg"} variant="outline" onClick={timer.stop}>
-                <Square /> {state.kind === "break" ? "Lewati istirahat" : "Stop"}
+                <Square /> {state.kind === "break" ? "Skip break" : "Stop"}
               </Button>
             )}
           </div>
           {timer.error && <p className="mt-3 text-sm text-destructive">{timer.error}</p>}
         </Card>
 
-        <Card title="Hari ini" icon={History} tone="violet" index={1}>
+        <Card title="Today" icon={History} tone="violet" index={1}>
           <div className="mb-4 grid grid-cols-2 gap-3">
             <div className="rounded-2xl bg-white/60 p-3">
               <p className="text-3xl font-light tabular-nums">{summary.sessions}</p>
-              <p className="text-xs text-muted-foreground">sesi selesai</p>
+              <p className="text-xs text-muted-foreground">sessions done</p>
             </div>
             <div className="rounded-2xl bg-white/60 p-3">
               <p className="text-3xl font-light tabular-nums">
                 {summary.minutes}
-                <span className="ml-1 text-sm text-muted-foreground">mnt</span>
+                <span className="ml-1 text-sm text-muted-foreground">min</span>
               </p>
-              <p className="text-xs text-muted-foreground">{goalPct}% dari target</p>
+              <p className="text-xs text-muted-foreground">{goalPct}% of goal</p>
             </div>
           </div>
           {finished.length === 0 ? (
-            <EmptyState icon={Brain} tone="sky" title="Belum ada sesi">
-              Sesi yang selesai hari ini muncul di sini.
+            <EmptyState icon={Brain} tone="sky" title="No sessions yet">
+              Sessions you finish today show up here.
             </EmptyState>
           ) : (
             <ul className="-mx-1 space-y-1">
@@ -142,12 +142,12 @@ export function TimerPage() {
                   <li key={r.id} className="flex items-center gap-3 rounded-2xl px-1.5 py-1.5 hover:bg-white/60">
                     <IconBubble icon={reason.icon} tone={reason.tone} />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm">{r.label ?? "Tanpa label"}</p>
+                      <p className="truncate text-sm">{r.label ?? "No label"}</p>
                       <p className="text-xs text-muted-foreground">
                         {formatTime(r.started_at)}–{formatTime(r.ended_at!)} · {reason.text}
                       </p>
                     </div>
-                    <span className="shrink-0 text-sm tabular-nums">{minutes} mnt</span>
+                    <span className="shrink-0 text-sm tabular-nums">{minutes} min</span>
                   </li>
                 );
               })}

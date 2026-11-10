@@ -20,7 +20,7 @@ export function ConfirmButton({ title, onConfirm, children }: { title: string; o
         onConfirm();
       }}
     >
-      Yakin hapus?
+      Delete for real?
     </Button>
   ) : (
     <Button size="icon-sm" variant="ghost" title={title} onClick={() => setArmed(true)}>

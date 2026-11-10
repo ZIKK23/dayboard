@@ -19,7 +19,7 @@ export interface CourseGroup {
   items: DeadlineListRow[];
 }
 
-/** Kelompokkan per matkul (nama alias → kode → "Tanpa matkul"); grup diurutkan dari due terdekat. */
+/** Kelompokkan per matkul (nama alias → kode → "No course"); grup diurutkan dari due terdekat. */
 export function groupByCourse(rows: DeadlineListRow[]): CourseGroup[] {
   const sorted = [...rows].sort((a, b) => a.due_at.localeCompare(b.due_at));
   const groups = new Map<string, CourseGroup>();
@@ -27,7 +27,7 @@ export function groupByCourse(rows: DeadlineListRow[]): CourseGroup[] {
     const key = d.course_code ?? "";
     let g = groups.get(key);
     if (!g) {
-      g = { key, label: d.course_name ?? d.course_code ?? "Tanpa matkul", items: [] };
+      g = { key, label: d.course_name ?? d.course_code ?? "No course", items: [] };
       groups.set(key, g);
     }
     g.items.push(d);

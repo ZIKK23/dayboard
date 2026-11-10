@@ -5,14 +5,14 @@ import { jakartaDayRange } from "@/lib/time";
 export const STATUS_ORDER: TaskStatus[] = ["doing", "todo", "inbox", "done"];
 
 export const STATUS_LABEL: Record<TaskStatus, string> = {
-  doing: "Dikerjakan",
+  doing: "Doing",
   todo: "To do",
   inbox: "Inbox",
-  done: "Selesai",
+  done: "Done",
 };
 
 export type Priority = 1 | 2 | 3;
-export const PRIORITY_LABEL: Record<Priority, string> = { 1: "Tinggi", 2: "Sedang", 3: "Rendah" };
+export const PRIORITY_LABEL: Record<Priority, string> = { 1: "High", 2: "Medium", 3: "Low" };
 
 export type TaskInput = {
   title: string;
@@ -29,10 +29,10 @@ export function taskToInput(t: TaskRow): TaskInput {
   return { title: t.title, notes: t.notes ?? "", projectId: t.project_id, priority: t.priority, status: t.status, dueAt: t.due_at };
 }
 
-/** Pesan error (bahasa Indonesia) atau null kalau valid. */
+/** Pesan error (bahasa Inggris, tampil di UI) atau null kalau valid. */
 export function validateTask(t: Pick<TaskInput, "title">): string | null {
-  if (!t.title.trim()) return "Judul task wajib diisi.";
-  if (t.title.trim().length > 200) return "Judul maksimal 200 karakter.";
+  if (!t.title.trim()) return "Task title is required.";
+  if (t.title.trim().length > 200) return "Title can be at most 200 characters.";
   return null;
 }
 

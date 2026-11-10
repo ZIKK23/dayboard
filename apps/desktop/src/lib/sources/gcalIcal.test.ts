@@ -14,12 +14,12 @@ describe("expandCalendar (fixture P0.2)", () => {
 
   it("cocok dengan tabel ekspektasi di tests/fixtures/README.md", () => {
     expect(show).toEqual([
-      "Senin, 2 Nov 2026 07:00 Kuliah Mingguan",
-      "Selasa, 10 Nov 2026 13:00 Kuliah Mingguan (pindah)",
-      "Rabu, 11 Nov 2026 10:00 Bimbingan TA",
-      "Kamis, 12 Nov 2026 00:00 Libur Kampus (all-day)",
-      "Senin, 23 Nov 2026 07:00 Kuliah Mingguan",
-      "Senin, 30 Nov 2026 07:00 Kuliah Mingguan",
+      "Monday, 2 Nov 2026 07:00 Kuliah Mingguan",
+      "Tuesday, 10 Nov 2026 13:00 Kuliah Mingguan (pindah)",
+      "Wednesday, 11 Nov 2026 10:00 Bimbingan TA",
+      "Thursday, 12 Nov 2026 00:00 Libur Kampus (all-day)",
+      "Monday, 23 Nov 2026 07:00 Kuliah Mingguan",
+      "Monday, 30 Nov 2026 07:00 Kuliah Mingguan",
     ]);
   });
 
@@ -46,8 +46,8 @@ describe("expandCalendar (fixture P0.2)", () => {
   });
 
   it("EXDATE, occurrence asli yang dipindah, dan event CANCELLED tidak muncul", () => {
-    expect(show.some((s) => s.startsWith("Senin, 16 Nov"))).toBe(false);
-    expect(show.some((s) => s.startsWith("Senin, 9 Nov"))).toBe(false);
+    expect(show.some((s) => s.startsWith("Monday, 16 Nov"))).toBe(false);
+    expect(show.some((s) => s.startsWith("Monday, 9 Nov"))).toBe(false);
     expect(show.some((s) => s.includes("Dibatalkan"))).toBe(false);
   });
 

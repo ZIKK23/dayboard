@@ -24,13 +24,13 @@ export function ChecklistCard({
 }) {
   return (
     <Card
-      title="Checklist hari ini"
+      title="Today's checklist"
       icon={ClipboardCheck}
       variant="night"
       index={index}
       className={className}
       onOpen={onOpen}
-      openLabel="Buka Tasks"
+      openLabel="Open Tasks"
       action={
         <span className="text-3xl font-light tabular-nums">
           {done}
@@ -49,8 +49,8 @@ export function ChecklistCard({
           <span className="grid size-12 place-items-center rounded-2xl bg-white/10 text-sun">
             <PartyPopper className="size-6" />
           </span>
-          <p className="font-medium">Hari ini santai</p>
-          <p className="max-w-56 text-sm text-slate-400">Tidak ada deadline hari ini/besok atau task prioritas.</p>
+          <p className="font-medium">Chill day</p>
+          <p className="max-w-56 text-sm text-slate-400">No deadlines today/tomorrow and no priority tasks.</p>
         </div>
       ) : (
         <ul className="-mx-1 max-h-[26rem] flex-1 space-y-1 overflow-y-auto">
@@ -64,7 +64,7 @@ export function ChecklistCard({
                   disabled={locked}
                   onClick={() => onToggle(it)}
                   aria-pressed={it.done}
-                  title={locked ? "Sudah dikumpulkan di LMS" : it.done ? "Tandai belum selesai" : "Tandai selesai"}
+                  title={locked ? "Already submitted on LMS" : it.done ? "Mark as not done" : "Mark as done"}
                   className="group flex w-full items-center gap-3 rounded-2xl px-2 py-2 text-left transition hover:bg-white/5 disabled:cursor-default"
                 >
                   <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white/10 text-slate-300">

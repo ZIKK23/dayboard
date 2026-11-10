@@ -29,7 +29,7 @@ export function TaskEditor({
     const err = validateTask(t);
     if (err) return setError(err);
     const dueAt = due ? fromJakartaInput(due) : null;
-    if (due && !dueAt) return setError("Format due tidak valid.");
+    if (due && !dueAt) return setError("Invalid due format.");
     try {
       await onSave({ ...t, dueAt });
     } catch (e) {
@@ -49,26 +49,26 @@ export function TaskEditor({
       }}
       onKeyDown={(e) => e.key === "Escape" && onCancel()}
     >
-      <Input aria-label="Judul" value={t.title} onChange={(e) => set("title", e.target.value)} autoFocus />
+      <Input aria-label="Title" value={t.title} onChange={(e) => set("title", e.target.value)} autoFocus />
       <textarea
-        aria-label="Catatan"
-        placeholder="Catatan (opsional)"
+        aria-label="Notes"
+        placeholder="Notes (optional)"
         className="min-h-16 w-full rounded-xl border border-white/80 bg-white/70 px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-sky-400 focus-visible:ring-[3px] focus-visible:ring-sky-400/30"
         value={t.notes}
         onChange={(e) => set("notes", e.target.value)}
       />
       <div className="flex flex-wrap items-center gap-2">
         <select aria-label="Project" className={selectClass} value={t.projectId ?? ""} onChange={(e) => set("projectId", e.target.value || null)}>
-          <option value="">Tanpa project</option>
+          <option value="">No project</option>
           {options.map((p) => (
             <option key={p.id} value={p.id}>
               {p.name}
-              {p.archived ? " (arsip)" : ""}
+              {p.archived ? " (archived)" : ""}
             </option>
           ))}
         </select>
         <select
-          aria-label="Prioritas"
+          aria-label="Priority"
           className={selectClass}
           value={t.priority}
           onChange={(e) => set("priority", Number(e.target.value) as Priority)}
@@ -92,17 +92,17 @@ export function TaskEditor({
         </label>
         {due && (
           <Button type="button" size="xs" variant="ghost" onClick={() => setDue("")}>
-            Hapus due
+            Clear due
           </Button>
         )}
       </div>
       {error && <p className="text-xs text-destructive">{error}</p>}
       <div className="flex justify-end gap-2">
         <Button type="button" size="sm" variant="ghost" onClick={onCancel}>
-          Batal
+          Cancel
         </Button>
         <Button type="submit" size="sm">
-          Simpan
+          Save
         </Button>
       </div>
     </form>

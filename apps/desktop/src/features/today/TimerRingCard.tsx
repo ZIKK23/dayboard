@@ -33,12 +33,12 @@ export function TimerRingCard({
     center = countdown;
     status =
       state.kind === "paused"
-        ? { icon: Pause, text: "Dijeda", cls: "bg-slate-200 text-slate-700" }
-        : { icon: Brain, text: state.session.label ?? "Fokus", cls: "bg-sky-100 text-sky-800" };
+        ? { icon: Pause, text: "Paused", cls: "bg-slate-200 text-slate-700" }
+        : { icon: Brain, text: state.session.label ?? "Focus", cls: "bg-sky-100 text-sky-800" };
   } else if (state.kind === "break") {
     value = 1 - remaining / (state.plannedMinutes * 60_000);
     center = countdown;
-    status = { icon: Coffee, text: "Istirahat", cls: "bg-emerald-100 text-emerald-800" };
+    status = { icon: Coffee, text: "Break", cls: "bg-emerald-100 text-emerald-800" };
   } else {
     const h = formatHours(todayMinutes);
     const g = formatHours(goalMinutes);
@@ -50,20 +50,20 @@ export function TimerRingCard({
           <span className="ml-0.5 text-base text-muted-foreground">{h.unit}</span>
         </span>
         <span className="text-xs text-muted-foreground">
-          dari {g.value} {g.unit} target
+          of {g.value} {g.unit} goal
         </span>
       </span>
     );
     status =
       value >= 1
-        ? { icon: Target, text: "Target tercapai!", cls: "bg-amber-100 text-amber-800" }
-        : { icon: Target, text: "Fokus hari ini", cls: "bg-white/80 text-slate-700" };
+        ? { icon: Target, text: "Goal reached!", cls: "bg-amber-100 text-amber-800" }
+        : { icon: Target, text: "Focus today", cls: "bg-white/80 text-slate-700" };
   }
   const StatusIcon = status.icon;
-  const stopLabel = state.kind === "break" ? "Lewati istirahat" : "Stop";
+  const stopLabel = state.kind === "break" ? "Skip break" : "Stop";
 
   return (
-    <Card title="Timer" icon={Brain} tone="sky" index={index} onOpen={onOpen} openLabel="Buka Timer">
+    <Card title="Timer" icon={Brain} tone="sky" index={index} onOpen={onOpen} openLabel="Open Timer">
       <div className="flex flex-1 flex-col items-center justify-center gap-3">
         <span className={cn("inline-flex max-w-full items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium", status.cls)}>
           <StatusIcon className="size-3.5 shrink-0" />
@@ -75,16 +75,16 @@ export function TimerRingCard({
         <div className="flex items-center gap-2">
           {state.kind === "idle" && (
             <Button variant="night" onClick={() => void timer.start()}>
-              <Play /> Mulai fokus
+              <Play /> Start focus
             </Button>
           )}
           {state.kind === "focusing" && (
-            <Button size="icon-lg" variant="night" aria-label="Jeda" title="Jeda" onClick={timer.pause}>
+            <Button size="icon-lg" variant="night" aria-label="Pause" title="Pause" onClick={timer.pause}>
               <Pause />
             </Button>
           )}
           {state.kind === "paused" && (
-            <Button size="icon-lg" variant="sun" aria-label="Lanjut" title="Lanjut" onClick={timer.resume}>
+            <Button size="icon-lg" variant="sun" aria-label="Resume" title="Resume" onClick={timer.resume}>
               <Play />
             </Button>
           )}

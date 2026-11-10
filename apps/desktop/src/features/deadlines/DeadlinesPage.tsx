@@ -82,16 +82,16 @@ export function DeadlinesPage() {
       title="Deadlines"
       icon={CalendarClock}
       tone="rose"
-      subtitle="Tugas LMS per mata kuliah"
+      subtitle="LMS assignments by course"
       actions={
         <>
           <label className="glass flex h-10 cursor-pointer items-center gap-2 rounded-xl px-3 text-sm">
             <input type="checkbox" className="size-4 accent-sky-600" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} />
             <History className="size-4 text-muted-foreground" />
-            Selesai & lewat{hiddenCount > 0 && ` (${hiddenCount})`}
+            Done & overdue{hiddenCount > 0 && ` (${hiddenCount})`}
           </label>
           <Button variant="outline" onClick={refresh} disabled={running}>
-            <RefreshCw className={cn(running && "animate-spin")} /> {running ? "Mengambil…" : "Refresh"}
+            <RefreshCw className={cn(running && "animate-spin")} /> {running ? "Fetching…" : "Refresh"}
           </Button>
         </>
       }
@@ -101,31 +101,31 @@ export function DeadlinesPage() {
           <div className="glass flex gap-3 rounded-2xl border-amber-300 bg-amber-50/80 p-4 text-sm">
             <IconBubble icon={KeyRound} tone="amber" />
             <div className="min-w-0">
-            <p className="font-medium">Token LMS kedaluwarsa</p>
+            <p className="font-medium">LMS token expired</p>
             <p className="mt-1 text-muted-foreground">
-              Sementara deadline diambil dari iCal (tanpa link tugas, hanya ±60 hari ke depan). Ambil token baru: login LMS
-              di browser, buka DevTools → Network (centang Preserve log), buka{" "}
+              Deadlines are coming from iCal for now (no assignment links, only ±60 days ahead). To get a new token: log in to
+              the LMS in your browser, open DevTools → Network (tick Preserve log), open{" "}
               <code>/admin/tool/mobile/launch.php?service=moodle_mobile_app&amp;passport=1&amp;urlscheme=moodlemobile</code>,
-              salin token dari header <code>Location</code>, lalu simpan di Settings → Token Moodle WS.
+              copy the token from the <code>Location</code> header, then save it in Settings → Moodle WS token.
             </p>
             </div>
           </div>
         )}
         {last && !last.ok && (
           <p className="glass flex items-center gap-2 rounded-2xl px-4 py-2.5 text-sm text-destructive">
-            <CloudAlert className="size-4 shrink-0" /> Gagal mengambil deadline: {last.error}. Menampilkan data terakhir.
+            <CloudAlert className="size-4 shrink-0" /> Failed to fetch deadlines: {last.error}. Showing last known data.
           </p>
         )}
         {last?.ok && last.source === "ical" && !last.tokenInvalid && (
-          <p className="text-xs text-muted-foreground">Sumber: iCal (fallback). Isi token WS di Settings untuk link tugas.</p>
+          <p className="text-xs text-muted-foreground">Source: iCal (fallback). Add a WS token in Settings to get assignment links.</p>
         )}
         {error && <p className="glass rounded-2xl px-4 py-2.5 text-sm text-destructive">{error}</p>}
         {notice && <p className="glass rounded-2xl px-4 py-2.5 text-sm text-muted-foreground">{notice}</p>}
 
         {groups.length === 0 && (
           <Card>
-            <EmptyState icon={running ? RefreshCw : PartyPopper} tone="emerald" title={running ? "Mengambil deadline…" : "Tidak ada deadline aktif"}>
-              {!running && "Nikmati waktu luangnya."}
+            <EmptyState icon={running ? RefreshCw : PartyPopper} tone="emerald" title={running ? "Fetching deadlines…" : "No active deadlines"}>
+              {!running && "Enjoy the free time."}
             </EmptyState>
           </Card>
         )}
@@ -152,21 +152,21 @@ export function DeadlinesPage() {
                       <div className="flex flex-wrap items-center gap-1.5">
                         <p className={cn("truncate text-sm font-medium", finished && "line-through")}>{d.title}</p>
                         {!finished && label && <Badge icon={URGENCY_ICON[urgency]} className={URGENCY_STYLE[urgency]}>{label}</Badge>}
-                        {isNew(d) && <Badge icon={Sparkles} className="bg-sky-600 text-white">Baru</Badge>}
-                        {isChanged(d) && <Badge icon={History} className="bg-violet-100 text-violet-800">Berubah</Badge>}
-                        {d.submitted === 1 && <Badge icon={BadgeCheck} className="bg-emerald-100 text-emerald-800">Dikumpulkan</Badge>}
+                        {isNew(d) && <Badge icon={Sparkles} className="bg-sky-600 text-white">New</Badge>}
+                        {isChanged(d) && <Badge icon={History} className="bg-violet-100 text-violet-800">Changed</Badge>}
+                        {d.submitted === 1 && <Badge icon={BadgeCheck} className="bg-emerald-100 text-emerald-800">Submitted</Badge>}
                         {d.task_num !== null && <Badge icon={ListChecks} className="bg-slate-100 text-slate-700">{`Task #${d.task_num}`}</Badge>}
                       </div>
                       <p className="mt-0.5 text-xs text-muted-foreground">
                         {formatDateTime(d.due_at)}
-                        {d.previous_due_at && ` · sebelumnya ${formatDateTime(d.previous_due_at)}`}
+                        {d.previous_due_at && ` · was ${formatDateTime(d.previous_due_at)}`}
                       </p>
                     </div>
                     <div className="flex shrink-0 items-center">
                       <Button
                         size="icon-sm"
                         variant="ghost"
-                        title="Buka di LMS"
+                        title="Open in LMS"
                         onClick={() => void act(() => openUrl(deadlineLink(d.url, d.due_at)))}
                       >
                         <ExternalLink />
@@ -174,7 +174,7 @@ export function DeadlinesPage() {
                       <Button
                         size="icon-sm"
                         variant="ghost"
-                        title={timerBusy ? "Timer sedang berjalan" : "Mulai fokus"}
+                        title={timerBusy ? "Timer is running" : "Start focus"}
                         className={cn(finished && "invisible")}
                         disabled={timerBusy || finished}
                         onClick={() => void act(() => startFocus(d))}
@@ -185,7 +185,7 @@ export function DeadlinesPage() {
                         <Button
                           size="icon-sm"
                           variant="ghost"
-                          title={`Buka Task #${d.task_num}`}
+                          title={`Open Task #${d.task_num}`}
                           onClick={() => navigate("tasks", { taskId: d.task_id! })}
                         >
                           <ListChecks />
@@ -194,8 +194,8 @@ export function DeadlinesPage() {
                         <Button
                           size="icon-sm"
                           variant="ghost"
-                          title="Jadikan task"
-                          onClick={() => void act(() => promoteToTask(d, nowIso()), `"${d.title}" jadi task.`)}
+                          title="Turn into task"
+                          onClick={() => void act(() => promoteToTask(d, nowIso()), `"${d.title}" is now a task.`)}
                         >
                           <ListPlus />
                         </Button>
@@ -204,8 +204,8 @@ export function DeadlinesPage() {
                         <Button
                           size="icon-sm"
                           variant="ghost"
-                          title="Batal selesai"
-                          onClick={() => void act(() => setDeadlineDone(d.id, null), `"${d.title}" batal ditandai selesai.`)}
+                          title="Mark as not done"
+                          onClick={() => void act(() => setDeadlineDone(d.id, null), `"${d.title}" marked as not done.`)}
                         >
                           <Undo2 />
                         </Button>
@@ -213,9 +213,9 @@ export function DeadlinesPage() {
                         <Button
                           size="icon-sm"
                           variant="ghost"
-                          title="Tandai selesai"
+                          title="Mark as done"
                           onClick={() =>
-                            void act(() => setDeadlineDone(d.id, nowIso()), `"${d.title}" ditandai selesai. Centang "Selesai & lewat" untuk membatalkan.`)
+                            void act(() => setDeadlineDone(d.id, nowIso()), `"${d.title}" marked as done. Tick "Done & overdue" to undo.`)
                           }
                         >
                           <Check />

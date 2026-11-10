@@ -75,13 +75,13 @@ describe("persistPlan", () => {
 describe("alarmFor", () => {
   it("fokus → alarm di target dengan label", () => {
     const a = alarmFor(started().state);
-    expect(a).toMatchObject({ atMs: Date.parse(at(45)), title: "Fokus selesai" });
+    expect(a).toMatchObject({ atMs: Date.parse(at(45)), title: "Focus done" });
     expect(a?.body).toContain('"TA"');
   });
   it("break → alarm istirahat; idle/pause → null", () => {
     expect(alarmFor({ kind: "break", startedAt: at(45), plannedMinutes: 15 })).toMatchObject({
       atMs: Date.parse(at(60)),
-      title: "Istirahat selesai",
+      title: "Break over",
     });
     expect(alarmFor(IDLE)).toBeNull();
     expect(alarmFor(transition(started().state, { type: "pause", now: at(1) }).state)).toBeNull();

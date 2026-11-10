@@ -49,7 +49,7 @@ export function PinnedSection({ onChanged }: { onChanged?: () => void }) {
   }
 
   async function browse() {
-    const picked = await open({ directory: kind === "folder", title: kind === "folder" ? "Pilih folder" : "Pilih file" });
+    const picked = await open({ directory: kind === "folder", title: kind === "folder" ? "Pick folder" : "Pick file" });
     if (typeof picked !== "string") return;
     setValue(picked);
     // Isi label otomatis dari nama file/folder kalau masih kosong
@@ -77,9 +77,9 @@ export function PinnedSection({ onChanged }: { onChanged?: () => void }) {
   }
 
   return (
-    <Section icon={Pin} tone="teal" index={2} title="Quick access" description="File, folder, atau link yang sering dibuka (file TA, folder jurnal, folder bimbingan).">
+    <Section icon={Pin} tone="teal" index={2} title="Quick access" description="Files, folders, or links you open a lot (TA file, journal folder, advisor folder).">
       <ul className="space-y-1">
-        {items.length === 0 && <li className="rounded-2xl bg-white/50 p-3 text-sm text-muted-foreground">Belum ada.</li>}
+        {items.length === 0 && <li className="rounded-2xl bg-white/50 p-3 text-sm text-muted-foreground">Nothing yet.</li>}
         {items.map((p, i) => {
           const Icon = KIND_ICON[p.kind];
           return (
@@ -89,19 +89,19 @@ export function PinnedSection({ onChanged }: { onChanged?: () => void }) {
                 <p className="truncate text-sm">{p.label}</p>
                 <p className="truncate text-xs text-muted-foreground">{p.value}</p>
               </div>
-              <Button size="icon-sm" variant="ghost" title="Buka" onClick={() => void guard(() => openPinned(p))}>
+              <Button size="icon-sm" variant="ghost" title="Open" onClick={() => void guard(() => openPinned(p))}>
                 <ExternalLink />
               </Button>
-              <Button size="icon-sm" variant="ghost" title="Naik" disabled={i === 0} onClick={() => void move(p.id, "up")}>
+              <Button size="icon-sm" variant="ghost" title="Move up" disabled={i === 0} onClick={() => void move(p.id, "up")}>
                 <ArrowUp />
               </Button>
-              <Button size="icon-sm" variant="ghost" title="Turun" disabled={i === items.length - 1} onClick={() => void move(p.id, "down")}>
+              <Button size="icon-sm" variant="ghost" title="Move down" disabled={i === items.length - 1} onClick={() => void move(p.id, "down")}>
                 <ArrowDown />
               </Button>
               <Button
                 size="icon-sm"
                 variant="ghost"
-                title="Hapus"
+                title="Delete"
                 onClick={() => void guard(async () => {
                   await deletePinned(p.id);
                   await reload();
@@ -122,7 +122,7 @@ export function PinnedSection({ onChanged }: { onChanged?: () => void }) {
         }}
       >
         <select
-          aria-label="Jenis"
+          aria-label="Type"
           className={selectClass}
           value={kind}
           onChange={(e) => {
@@ -140,12 +140,12 @@ export function PinnedSection({ onChanged }: { onChanged?: () => void }) {
         ) : (
           <>
             <span className="min-w-48 flex-1 truncate rounded-xl border border-white/80 bg-white/60 px-3 py-2 text-sm">
-              {value || <span className="text-muted-foreground">belum dipilih</span>}
+              {value || <span className="text-muted-foreground">not picked yet</span>}
             </span>
-            <Button type="button" variant="outline" onClick={() => void browse()}>Pilih…</Button>
+            <Button type="button" variant="outline" onClick={() => void browse()}>Browse…</Button>
           </>
         )}
-        <Button type="submit">Tambah</Button>
+        <Button type="submit">Add</Button>
       </form>
       <div className="mt-1">
         <StatusText status={status} />

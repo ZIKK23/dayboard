@@ -23,23 +23,23 @@ export function CoursesSection() {
     try {
       await setCourseName(code, name);
       setCourses((cs) => cs.map((c) => (c.code === code ? { ...c, name: name.trim() || null } : c)));
-      setStatus({ ok: true, text: `Nama ${code} tersimpan.` });
+      setStatus({ ok: true, text: `Name for ${code} saved.` });
     } catch (e) {
       setStatus({ ok: false, text: String(e) });
     }
   }
 
   return (
-    <Section icon={GraduationCap} tone="violet" index={4} title="Nama mata kuliah" description="Nama diisi otomatis dari LMS (kalau pakai token WS) dan bisa diubah. Kosongkan untuk kembali ke nama dari LMS atau kode kelas.">
+    <Section icon={GraduationCap} tone="violet" index={4} title="Course names" description="Names are filled in from the LMS (when using a WS token) and can be changed. Leave empty to fall back to the LMS name or class code.">
       {courses.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Belum ada. Mata kuliah muncul otomatis setelah deadline LMS pertama kali diambil.</p>
+        <p className="text-sm text-muted-foreground">Nothing yet. Courses show up automatically after LMS deadlines are fetched for the first time.</p>
       ) : (
         <div className="space-y-2">
           {courses.map((c) => (
             <div key={c.code} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-3">
               <code className="truncate text-xs text-muted-foreground" title={c.code}>{c.code}</code>
               <Input
-                placeholder="Nama tampilan"
+                placeholder="Display name"
                 defaultValue={c.name ?? ""}
                 onBlur={(e) => void save(c.code, e.target.value, c.name)}
               />

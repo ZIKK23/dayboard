@@ -18,7 +18,7 @@ const SyncContext = createContext<SyncApi | null>(null);
 
 export function useSync(): SyncApi {
   const ctx = useContext(SyncContext);
-  if (!ctx) throw new Error("useSync harus dipakai di dalam SyncProvider");
+  if (!ctx) throw new Error("useSync must be used inside SyncProvider");
   return ctx;
 }
 

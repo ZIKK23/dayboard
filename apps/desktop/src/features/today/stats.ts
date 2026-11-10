@@ -7,7 +7,7 @@ import type { DeadlineListRow } from "@/features/deadlines/queries";
 import { priorityTasks } from "@/features/tasks/tasks";
 
 const DAY_MS = 24 * 60 * 60_000;
-export const DAY_SHORT = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"] as const;
+export const DAY_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
 
 // ---- fokus mingguan ----
 
@@ -38,10 +38,10 @@ export function weeklyFocus(sessions: FocusSessionRow[], now: string): { days: F
   return { days, totalMinutes: days.reduce((sum, d) => sum + d.minutes, 0) };
 }
 
-/** "6,1 j" / "45 m" untuk angka besar. */
+/** "6.1 h" / "45 m" untuk angka besar. */
 export function formatHours(minutes: number): { value: string; unit: string } {
   if (minutes < 60) return { value: String(minutes), unit: "m" };
-  return { value: (minutes / 60).toFixed(1).replace(".", ","), unit: "j" };
+  return { value: (minutes / 60).toFixed(1), unit: "h" };
 }
 
 // ---- deadline ----

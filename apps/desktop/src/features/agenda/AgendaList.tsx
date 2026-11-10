@@ -7,7 +7,7 @@ import { groupAgenda } from "./agenda";
 import { listAgenda } from "./queries";
 
 const dayLabel = (offset: number, start: string) =>
-  offset === 0 ? "Hari ini" : offset === 1 ? "Besok" : formatDate(start);
+  offset === 0 ? "Today" : offset === 1 ? "Tomorrow" : formatDate(start);
 
 /** Agenda Google Calendar per hari (default hari ini + besok), all-day di atas. */
 export function AgendaList({ days = 2 }: { days?: number }) {
@@ -26,7 +26,7 @@ export function AgendaList({ days = 2 }: { days?: number }) {
   return (
     <div className="space-y-4">
       {calendar && !calendar.ok && (
-        <p className="text-xs text-destructive">Gagal mengambil kalender: {calendar.error}. Menampilkan data terakhir.</p>
+        <p className="text-xs text-destructive">Failed to fetch calendar: {calendar.error}. Showing last known data.</p>
       )}
       {error && <p className="text-xs text-destructive">{error}</p>}
       {groupAgenda(events, now, days).map((d) => (
@@ -35,12 +35,12 @@ export function AgendaList({ days = 2 }: { days?: number }) {
             {dayLabel(d.offset, d.start)}
           </h3>
           {d.allDay.length + d.timed.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Tidak ada agenda.</p>
+            <p className="text-sm text-muted-foreground">Nothing scheduled.</p>
           ) : (
             <ul className="space-y-1">
               {d.allDay.map((e) => (
                 <li key={e.id} className="rounded-xl bg-indigo-100 px-2.5 py-1.5 text-sm text-indigo-900">
-                  <span className="mr-2 text-xs opacity-75">Seharian</span>
+                  <span className="mr-2 text-xs opacity-75">All day</span>
                   {e.title}
                 </li>
               ))}

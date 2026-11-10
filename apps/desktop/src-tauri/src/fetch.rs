@@ -17,7 +17,7 @@ fn client() -> Result<reqwest::Client, String> {
         .user_agent(USER_AGENT)
         .timeout(Duration::from_secs(30))
         .build()
-        .map_err(|_| "gagal membuat HTTP client".to_string())
+        .map_err(|_| "failed to create HTTP client".to_string())
 }
 
 /// Ringkas error reqwest tanpa URL.
@@ -25,11 +25,11 @@ fn describe(e: &reqwest::Error) -> String {
     let kind = if e.is_timeout() {
         "timeout"
     } else if e.is_connect() {
-        "koneksi gagal"
+        "connection failed"
     } else if e.is_decode() || e.is_body() {
-        "body tidak terbaca"
+        "unreadable body"
     } else {
-        "request gagal"
+        "request failed"
     };
     match e.status() {
         Some(s) => format!("{kind} (HTTP {})", s.as_u16()),
@@ -53,12 +53,12 @@ pub async fn fetch_ical(source: String) -> Result<String, String> {
     let key = match source.as_str() {
         "lms_ical" => "lms_ical_url",
         "gcal_ical" => "gcal_ical_url",
-        _ => return Err(format!("sumber tidak dikenal: {source}")),
+        _ => return Err(format!("unknown source: {source}")),
     };
-    let url = secrets::read(key)?.ok_or_else(|| format!("secret {key} belum diisi"))?;
+    let url = secrets::read(key)?.ok_or_else(|| format!("secret {key} not set"))?;
     let body = get_text(&url).await?;
     if !body.contains("BEGIN:VCALENDAR") {
-        return Err("respons bukan kalender".into());
+        return Err("response is not a calendar".into());
     }
     Ok(body)
 }
@@ -103,13 +103,13 @@ pub async fn worker_request(method: String, path: String, body: Option<String>) 
         ("GET", "/inbox") => reqwest::Method::GET,
         ("POST", "/inbox/ack") => reqwest::Method::POST,
         ("PUT", "/snapshot") => reqwest::Method::PUT,
-        _ => return Err("endpoint Worker tidak diizinkan".into()),
+        _ => return Err("Worker endpoint not allowed".into()),
     };
-    let base = secrets::read("worker_url")?.ok_or("URL Worker belum diisi")?;
-    let token = secrets::read("device_token")?.ok_or("device token belum diisi")?;
+    let base = secrets::read("worker_url")?.ok_or("Worker URL not set")?;
+    let token = secrets::read("device_token")?.ok_or("device token not set")?;
     let base = base.trim().trim_end_matches('/');
     if !base.starts_with("https://") {
-        return Err("URL Worker harus https".into());
+        return Err("Worker URL must be https".into());
     }
     let mut req = client()?.request(m, format!("{base}{path}")).bearer_auth(token.trim());
     if let Some(b) = body {

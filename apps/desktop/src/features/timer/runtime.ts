@@ -95,14 +95,14 @@ export function alarmFor(state: TimerState): AlarmSpec | null {
   const at = alarmAt(state);
   if (!at) return null;
   if (state.kind === "break") {
-    return { atMs: Date.parse(at), title: "Istirahat selesai", body: "Siap mulai sesi fokus berikutnya." };
+    return { atMs: Date.parse(at), title: "Break over", body: "Ready for the next focus session." };
   }
   if (state.kind !== "focusing") return null;
   const what = state.session.label ? `"${state.session.label}" ` : "";
   return {
     atMs: Date.parse(at),
-    title: "Fokus selesai",
-    body: `Sesi ${what}${state.session.plannedMinutes} menit beres. Istirahat ${state.breakMinutes} menit.`,
+    title: "Focus done",
+    body: `${state.session.plannedMinutes}-min session ${what}done. Take a ${state.breakMinutes}-min break.`,
   };
 }
 

@@ -58,7 +58,7 @@ describe("filterDeadlines", () => {
 });
 
 describe("groupByCourse", () => {
-  it("grup per matkul, diurutkan dari due terdekat; fallback ke kode lalu 'Tanpa matkul'", () => {
+  it("grup per matkul, diurutkan dari due terdekat; fallback ke kode lalu 'No course'", () => {
     const groups = groupByCourse([
       row({ id: "a2", course_code: "A", due_at: "2026-11-30T16:59:00.000Z" }),
       row({ id: "b1", course_code: "B", course_name: null, due_at: "2026-11-10T16:59:00.000Z" }),
@@ -68,7 +68,7 @@ describe("groupByCourse", () => {
     expect(groups.map((g) => [g.label, g.items.map((d) => d.id)])).toEqual([
       ["B", ["b1"]],
       ["Matkul A", ["a1", "a2"]],
-      ["Tanpa matkul", ["x"]],
+      ["No course", ["x"]],
     ]);
   });
 });

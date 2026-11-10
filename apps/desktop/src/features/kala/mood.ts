@@ -84,25 +84,25 @@ export interface LineContext {
 
 const LINES: Record<KalaMood, (c: LineContext) => string[]> = {
   idle: (c) => [
-    "Siap jaga hari ini. Mulai satu sesi?",
-    c.todayMinutes > 0 ? `Udah ${c.todayMinutes} menit fokus hari ini. Lanjut?` : "Satu sesi kecil dulu, nanti makin enteng.",
-    "Jam pasir udah siap diputar.",
+    "On guard for today. Wanna start a session?",
+    c.todayMinutes > 0 ? `${c.todayMinutes} min of focus today already. Keep it rolling?` : "One tiny session first, it gets easier.",
+    "Hourglass is ready to flip.",
   ],
   focus: (c) => [
-    "Locked in. Gas.",
-    c.minutesLeft !== undefined ? `${c.minutesLeft} menit lagi, tahan.` : "Fokus, gua jagain dari distraksi.",
-    "Satu hal dulu, sisanya nanti.",
+    "Locked in. Let's go.",
+    c.minutesLeft !== undefined ? `${c.minutesLeft} more min, hang in there.` : "Focus up, I got your back on distractions.",
+    "One thing at a time, the rest can wait.",
   ],
-  paused: () => ["Gua tunggu di sini.", "Jeda sebentar boleh, jangan kelamaan ya.", "Siap lanjut kapan pun."],
-  break: () => ["Istirahat dulu, armor juga butuh charge.", "Minum air, regangin badan.", "Lihat jauh sebentar, istirahatin mata."],
-  done: () => ["Satu sesi beres!", "Mantap, satu bayangan kalah.", "Sesi selesai. Bangga sama lu."],
-  goal: (c) => [`Target ${Math.round(c.goalMinutes / 60)} jam tercapai!`, "Matahari penuh hari ini.", "Target harian beres, sisanya bonus."],
+  paused: () => ["I'll wait right here.", "Quick breather's fine, just don't ghost me.", "Ready whenever you are."],
+  break: () => ["Break time, even armor needs a recharge.", "Grab some water, stretch it out.", "Look far away for a sec, rest those eyes."],
+  done: () => ["One session down!", "Nice, one shadow defeated.", "Session done. Proud of you."],
+  goal: (c) => [`${Math.round(c.goalMinutes / 60)}h goal smashed!`, "Full sun today.", "Daily goal done, the rest is bonus."],
   concern: (c) => {
-    const what = c.deadline ? (c.deadline.course ?? c.deadline.title) : "tugas";
-    return [`Deadline ${what} kurang dari sehari. Serang sekarang?`, `${what} udah dekat. Cicil dikit yuk.`, "Ada deadline mepet, gua siaga."];
+    const what = c.deadline ? (c.deadline.course ?? c.deadline.title) : "That task";
+    return [`${what} is due in under a day. Attack now?`, `${what} is creeping up. Chip away at it?`, "Deadline coming in hot, I'm on alert."];
   },
-  sleep: () => ["Zzz… bangunin gua kalau mau fokus.", "Udah malam, jangan begadang kelamaan.", "Recharge dulu."],
-  error: () => ["Sinyal ke markas putus. Data terakhir masih aman.", "Sync gagal, coba refresh nanti.", "Koneksi kusut, gua coba lagi nanti."],
+  sleep: () => ["Zzz… wake me up if you wanna focus.", "It's late, don't pull an all-nighter.", "Recharging…"],
+  error: () => ["Lost signal to HQ. Last data's still safe.", "Sync failed, try a refresh later.", "Connection's all tangled, I'll retry later."],
 };
 
 /** Baris penyemangat. Deterministik: berganti tiap menit, `salt` (mis. jumlah klik) memilih baris lain. */

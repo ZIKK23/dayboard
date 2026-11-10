@@ -63,22 +63,22 @@ export type PinnedKind = "file" | "folder" | "url";
 
 export type PinnedInput = { label: string; kind: PinnedKind; value: string };
 
-/** Pesan error (bahasa Indonesia) atau null kalau valid. */
+/** Pesan error (bahasa Inggris, tampil di UI) atau null kalau valid. */
 export function validatePinned({ label, kind, value }: PinnedInput): string | null {
-  if (!label.trim()) return "Label wajib diisi.";
+  if (!label.trim()) return "Label is required.";
   const v = value.trim();
-  if (!v) return kind === "url" ? "URL wajib diisi." : "Pilih file atau folder dulu.";
+  if (!v) return kind === "url" ? "URL is required." : "Pick a file or folder first.";
   if (kind === "url") {
     try {
       const u = new URL(v);
-      if (u.protocol !== "https:" && u.protocol !== "http:") return "URL harus diawali http:// atau https://.";
+      if (u.protocol !== "https:" && u.protocol !== "http:") return "URL must start with http:// or https://.";
     } catch {
-      return "URL tidak valid.";
+      return "Invalid URL.";
     }
     return null;
   }
   // Path Windows absolut: C:\... atau \\server\share
-  if (!/^[a-zA-Z]:[\\/]/.test(v) && !v.startsWith("\\\\")) return "Path harus absolut, mis. C:\\Users\\...";
+  if (!/^[a-zA-Z]:[\\/]/.test(v) && !v.startsWith("\\\\")) return "Path must be absolute, e.g. C:\\Users\\...";
   return null;
 }
 

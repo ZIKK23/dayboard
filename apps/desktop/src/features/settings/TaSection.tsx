@@ -33,7 +33,7 @@ export function TaSection({ pinnedVersion = 0 }: { pinnedVersion?: number }) {
   async function save(patch: { taPinnedId?: string | null; taProjectId?: string | null }) {
     try {
       await saveSettings(normalizeSettings({ ...(await loadSettings()), ...patch }));
-      setStatus({ ok: true, text: "Tersimpan." });
+      setStatus({ ok: true, text: "Saved." });
       await reload();
     } catch (e) {
       setStatus({ ok: false, text: String(e) });
@@ -41,17 +41,17 @@ export function TaSection({ pinnedVersion = 0 }: { pinnedVersion?: number }) {
   }
 
   return (
-    <Section icon={BookOpen} tone="orange" index={3} title="Sesi TA" description="Tombol “Mulai sesi TA” di Today membuka file ini lalu memulai timer berlabel TA.">
+    <Section icon={BookOpen} tone="orange" index={3} title="TA session" description="The “Start TA session” button on Today opens this file, then starts a timer labeled TA.">
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <label className="flex items-center gap-2">
-          <span className="text-xs text-muted-foreground">File TA utama</span>
+          <span className="text-xs text-muted-foreground">Main TA file</span>
           <select
-            aria-label="File TA utama"
+            aria-label="Main TA file"
             className={selectClass}
             value={pinnedId ?? ""}
             onChange={(e) => void save({ taPinnedId: e.target.value || null })}
           >
-            <option value="">{files.length ? "Pilih file…" : "Tambah file di Quick access dulu"}</option>
+            <option value="">{files.length ? "Pick a file…" : "Add a file in Quick access first"}</option>
             {files.map((f) => (
               <option key={f.id} value={f.id}>
                 {f.label}
@@ -62,12 +62,12 @@ export function TaSection({ pinnedVersion = 0 }: { pinnedVersion?: number }) {
         <label className="flex items-center gap-2">
           <span className="text-xs text-muted-foreground">Project</span>
           <select
-            aria-label="Project TA"
+            aria-label="TA project"
             className={selectClass}
             value={projectId ?? ""}
             onChange={(e) => void save({ taProjectId: e.target.value || null })}
           >
-            <option value="">Tanpa project</option>
+            <option value="">No project</option>
             {projects.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}

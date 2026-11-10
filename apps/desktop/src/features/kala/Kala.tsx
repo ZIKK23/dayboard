@@ -24,15 +24,15 @@ const ASSETS = pickAssets();
 export const KALA_HEAD = ASSETS.head;
 
 const MOOD_LABEL: Record<KalaMood, string> = {
-  idle: "santai",
-  focus: "fokus",
-  paused: "menunggu",
-  break: "istirahat",
-  done: "merayakan sesi selesai",
-  goal: "target harian tercapai",
-  concern: "siaga, ada deadline dekat",
-  sleep: "tidur",
-  error: "pusing, sync gagal",
+  idle: "chilling",
+  focus: "focusing",
+  paused: "waiting",
+  break: "on a break",
+  done: "celebrating a finished session",
+  goal: "hyped, daily goal reached",
+  concern: "on alert, a deadline is close",
+  sleep: "sleeping",
+  error: "dizzy, sync failed",
 };
 
 const MOTION: Partial<Record<KalaMood, string>> = {
@@ -107,7 +107,7 @@ export function Kala({
       <button
         type="button"
         onClick={() => setSalt((s) => s + 1)}
-        aria-label={`Kala sedang ${MOOD_LABEL[mood]}. Klik untuk pesan baru.`}
+        aria-label={`Kala is ${MOOD_LABEL[mood]}. Click for a new message.`}
         title="Kala"
         className={cn("relative rounded-3xl transition active:scale-95 motion-reduce:transition-none", SIZE[size])}
       >
