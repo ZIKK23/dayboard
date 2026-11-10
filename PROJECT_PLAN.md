@@ -682,6 +682,7 @@ Hasil tiap task dicatat di `docs/spikes/<task>.md`. **Jangan tulis secret, token
 
 ### Phase 2: Bot & Sync
 - [ ] Worker `dayboard-bot` + D1 + migration `0001_init.sql` (section 8.2), secret via `wrangler secret put`.
+  - 2026-11-10: scaffold `apps/bot` selesai (wrangler 4, `/health`, cron `*/15` kosong). Migration `0001_init.sql` ter-apply ke D1 lokal, dan `wrangler dev` + `GET /health` lulus. D1 remote `dayboard` (APAC) dibuat dan ter-migrate. Deploy lewat Cloudflare Workers Builds dari GitHub (root `apps/bot`, auto-deploy tiap push ke `main`). **Tinggal:** `secret put` ×4 oleh user.
 - [ ] Endpoint `PUT /snapshot`, `GET /inbox`, `POST /inbox/ack` dengan Bearer `DEVICE_TOKEN`, ditambah sync client di desktop (pull → apply → ack → push).
 - [ ] Webhook `POST /telegram` (secret token header, whitelist chat id) dengan command `/today`, `/deadline`, `/add`.
 - [ ] Cron `*/15`: morning brief 06.30 WIB, reminder deadline (port `lms-reminder`), dan peringatan basi.

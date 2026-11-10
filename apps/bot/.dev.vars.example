@@ -1,0 +1,6 @@
+# Salin ke .dev.vars (gitignored) untuk `pnpm -F bot dev`. Jangan isi nilai asli di file ini.
+# Prod: `pnpm -F bot exec wrangler secret put <NAMA>`.
+DEVICE_TOKEN=
+TG_TOKEN=
+TG_CHAT_ID=
+TG_WEBHOOK_SECRET=

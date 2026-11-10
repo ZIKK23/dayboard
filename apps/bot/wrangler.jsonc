@@ -1,0 +1,20 @@
+{
+  // Worker bot Telegram Dayboard (Phase 2, D4/D6). Secret TIDAK ditulis di sini:
+  // pakai `wrangler secret put <NAMA>` (prod) atau `.dev.vars` (lokal, gitignored).
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "dayboard-bot",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "observability": { "enabled": true },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "dayboard",
+      // Dari `wrangler d1 create dayboard --location apac` (bukan secret).
+      "database_id": "6dc382e6-fe7c-4518-a131-473fc5ccc2c4",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // Satu cron: brief pagi, reminder deadline, peringatan data basi (section 6.1).
+  "triggers": { "crons": ["*/15 * * * *"] }
+}
