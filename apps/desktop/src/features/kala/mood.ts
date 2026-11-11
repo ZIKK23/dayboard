@@ -5,6 +5,7 @@ import { isFinished } from "@/features/deadlines/deadlines";
 import type { DeadlineListRow } from "@/features/deadlines/queries";
 import type { TimerState } from "@/features/timer/machine";
 import { remainingMs } from "@/features/timer/machine";
+import type { WeatherCondition } from "@/lib/sources/weather";
 
 export type KalaMood = "idle" | "focus" | "paused" | "break" | "done" | "goal" | "concern" | "sleep" | "error";
 
@@ -80,7 +81,16 @@ export interface LineContext {
   /** Sisa menit sesi fokus/istirahat. */
   minutesLeft?: number;
   deadline?: { title: string; course: string | null } | null;
+  /** Cuaca saat ini (D27); hanya menambah baris di mood idle/break. */
+  weather?: WeatherCondition | null;
 }
+
+const WEATHER_LINES: Partial<Record<WeatherCondition, string[]>> = {
+  drizzle: ["Light drizzle outside. Cozy focus vibes.", "Bit of drizzle. Good excuse to stay in and grind."],
+  rain: ["Rainy out there. Perfect focus weather.", "Rain's on, the world's quiet. Let's lock in."],
+  storm: ["Thunderstorm outside! Stay in, I'll guard the hourglass.", "Storm's loud, but we can be louder. Focus up."],
+  hot: ["It's scorching out there. Drink some water!", "Hot day. Stay cool, stay hydrated."],
+};
 
 const LINES: Record<KalaMood, (c: LineContext) => string[]> = {
   idle: (c) => [
@@ -108,6 +118,8 @@ const LINES: Record<KalaMood, (c: LineContext) => string[]> = {
 /** Baris penyemangat. Deterministik: berganti tiap menit, `salt` (mis. jumlah klik) memilih baris lain. */
 export function kalaLine(mood: KalaMood, ctx: LineContext, salt = 0): string {
   const lines = LINES[mood](ctx);
+  // Komentar cuaca hanya saat santai, supaya tidak mengganggu fokus atau peringatan deadline.
+  if ((mood === "idle" || mood === "break") && ctx.weather) lines.push(...(WEATHER_LINES[ctx.weather] ?? []));
   const i = (Math.floor(Date.parse(ctx.now) / MIN) + salt) % lines.length;
   return lines[i]!;
 }

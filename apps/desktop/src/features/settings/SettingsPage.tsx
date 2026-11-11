@@ -6,6 +6,7 @@ import { GeneralSection } from "./GeneralSection";
 import { PinnedSection } from "./PinnedSection";
 import { SecretsSection } from "./SecretsSection";
 import { TaSection } from "./TaSection";
+import { WeatherSection } from "./WeatherSection";
 
 export function SettingsPage() {
   const [pinnedVersion, setPinnedVersion] = useState(0);
@@ -14,6 +15,7 @@ export function SettingsPage() {
       <div className="mx-auto max-w-4xl space-y-4">
         <SecretsSection />
         <GeneralSection />
+        <WeatherSection />
         <PinnedSection onChanged={() => setPinnedVersion((v) => v + 1)} />
         <TaSection pinnedVersion={pinnedVersion} />
         <CoursesSection />

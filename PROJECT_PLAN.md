@@ -53,6 +53,7 @@
 | D24 | **Teks UI dalam bahasa Inggris, desktop dan bot (2026-11-10).** Semua teks yang tampil di app desktop (label, tombol, empty state, aria-label/title, pesan error/status, notifikasi alarm timer, pesan error command Rust) dan semua pesan bot Telegram (`packages/shared/src/format.ts`, `apps/bot/src/telegram.ts`) pakai bahasa Inggris; gelembung Kala pakai bahasa Inggris casual/slang. Format tanggal desktop (`lib/time.ts`) dan bot pakai locale `en-GB` dengan zona tetap Asia/Jakarta ("Monday, 9 Nov 2026 07:00" / "Thu, 12 Nov 2026 23:59 WIB", jam 24). `SkyPeriod` jadi `morning`/`afternoon`/`evening`/`night`; periode malam disapa "Good evening" ("Good night" berarti pamit). `urgencyLabel` di `packages/shared` mengembalikan label Inggris ("Overdue", "Today", "Tomorrow", "In N days", "This week"). Data eksternal (judul tugas LMS, nama matkul, event Google Calendar, judul task user) tidak diterjemahkan. Teks pesan bot yang disebut di D23 ("Inbox (belum sinkron)", "⚠️ Gagal diproses") ikut jadi Inggris. Komentar kode tetap bahasa Indonesia. |
 | D25 | **(P2) Cron bot.** Logika keputusan murni di `packages/shared/src/reminders.ts` (threshold 7d/3d/1d/6h/1h: kirim threshold terkecil yang terlewati sekali, tandai yang lebih besar; kunci `reminder_sent` memuat `due_at` sehingga deadline berubah = reset). Morning brief dikirim sekali per tanggal WIB di jendela **06:30–10:00** (kalau cron 06:30 gagal, putaran berikutnya menyusul; lewat 10:00 dilewati). Peringatan basi kalau snapshot > 3 hari atau belum pernah ada, maksimal 1x/24 jam. Baris `reminder_sent`/meta ditulis **hanya setelah Telegram menjawab ok**, jadi pesan gagal dicoba lagi 15 menit kemudian. **Run pertama** (meta `reminders_seeded` belum ada): threshold yang sudah terlewati ditandai tanpa dikirim + satu pesan "Bot active", supaya chat tidak dibanjiri saat bot lama masih jalan paralel. Catatan reminder untuk deadline yang lewat > 24 jam dihapus. Bagian reminder/brief/basi masing-masing terisolasi (error D1 di satu bagian tidak menghentikan yang lain), `due_at` dinormalisasi di kunci reminder, fetch Telegram timeout 10 detik, dan waktu cron = `controller.scheduledTime`. SQL cron dites terhadap SQLite sungguhan (`node:sqlite` + migration asli) lewat adapter D1 khusus test. Review Opus 2026-11-10 diterapkan. |
 | D26 | **(P2) Tugas baru / deadline berubah dideteksi di cron, bukan saat `PUT /snapshot`.** Meta `notified_deadlines` (JSON uid → due ternormalisasi) mencatat apa yang sudah dikabarkan; cron membandingkan snapshot dengan peta itu dan memperbarui entri hanya setelah Telegram menjawab ok, jadi pesan gagal dicoba lagi (di `PUT /snapshot` pesan gagal akan hilang karena snapshot lama sudah diganti). Konsekuensi: kabar bisa telat ≤ 15 menit (bot lama: tiap jam). Run pertama mengisi peta tanpa mengirim. Deadline yang hilang dari snapshot (selesai/dikumpulkan) tetap di peta sampai due + 7 hari, jadi kalau batal ditandai selesai, atau diperpanjang setelah lewat, tidak dianggap tugas baru. Peta disimpan setelah tiap pesan terkirim; meta rusak → seed ulang diam-diam. Snapshot tanpa deadline **tidak** dipakai untuk seeding (berlaku juga untuk `reminders_seeded`), supaya push pertama yang berisi tidak membanjiri chat. Review Opus 2026-11-10 diterapkan. Deadline berubah juga me-reset reminder (kunci `reminder_sent` memuat due). |
+| D28 | **(P1.14) Efek cuaca dari Open-Meteo (2026-11-11).** Cuaca "sekarang" (`current=weather_code,is_day,temperature_2m,apparent_temperature`) diambil lewat command Rust `weather_fetch(endpoint, params)` dengan 2 endpoint di-whitelist (`forecast`, `geocode`); API publik tanpa key, jadi tidak ada secret baru. Lokasi dipilih lewat pencarian kota di Settings → Weather (default Bandung), disimpan di setting `app` (`weatherEnabled`, `weatherPlace`). Cache terakhir di setting `weather`; fetch saat start, tiap 30 menit, dan saat bangun dari sleep; data > 2 jam dianggap basi (efek hilang). Kode WMO → kondisi `clear`/`hot`/`cloudy`/`fog`/`drizzle`/`rain`/`storm`; `hot` = siang, cerah, suhu terasa ≥ 32 °C. Efek CSS murni di `SkyBackground` (semua halaman): tint, tetes hujan, kilat, matahari + sinar, kabut, dan saat hujan "kaca basah" (titik air + tetes mengalir di latar, bintik kecil di pinggir kartu `.glass`/`.glass-strong` lewat kelas `wx-wet` di `<html>`); mati saat reduced motion (tinggal tint). Chip suhu di hero Today; Kala menambah baris cuaca hanya di mood idle/break. Gagal fetch tidak dicatat di `fetch_log` dan tidak membuat Kala "error". Preview efek di Settings (tidak disimpan). | Permintaan user: dashboard ikut cuaca asli. Open-Meteo gratis tanpa akun. Tanpa perubahan skema DB dan tanpa dependency baru. |
 
 ### 0.2 Review kritis v0.1 (yang diubah dan kenapa)
 
@@ -230,6 +231,7 @@ Gua mahasiswa Sistem Informasi semester akhir yang lagi ngerjain TA. Kerjaan gua
 - Interval fetch.
 - URL Worker untuk sync (Phase 2).
 - Autostart saat login Windows (opsional).
+- Cuaca: toggle efek, kota (pencarian Open-Meteo), preview efek (D28).
 
 ---
 
@@ -308,6 +310,7 @@ Bot baru di Cloudflare Workers (D4) menggantikan `lms-reminder`.
 | Plugin Tauri | opener, notification, sql, dialog, autostart | Permission minimal di `capabilities/default.json`. |
 | Crate Rust | `keyring`, `reqwest`, `tokio` | Dibatasi ke 4 file. |
 | Parsing iCal | `ical.js` (di desktop) | RRULE, EXDATE, RECURRENCE-ID, VTIMEZONE. |
+| Cuaca | Open-Meteo (forecast + geocoding) | Tanpa API key, lewat command Rust `weather_fetch` (D28). |
 | Bot | Cloudflare Workers (TS) + D1 + Wrangler | 1 Cron Trigger `*/15 * * * *`. |
 | Test | Vitest | Logika murni di `packages/shared` dan `apps/desktop/src/lib`. |
 | Package manager | pnpm workspace | |
@@ -516,7 +519,7 @@ dayboard/
 │  │  │  │  ├─ db.ts         # koneksi + helper query typed
 │  │  │  │  ├─ time.ts       # UTC ↔ Asia/Jakarta, format
 │  │  │  │  ├─ secrets.ts    # wrapper invoke('secret_set'/'secret_status'/'secret_delete')
-│  │  │  │  └─ sources/      # lmsIcal.ts, moodleWs.ts, gcalIcal.ts (parser + upsert)
+│  │  │  │  └─ sources/      # lmsIcal.ts, moodleWs.ts, gcalIcal.ts (parser + upsert), weather.ts + weatherFetch.ts
 │  │  │  ├─ App.tsx
 │  │  │  └─ main.tsx
 │  │  ├─ src-tauri/
@@ -524,7 +527,7 @@ dayboard/
 │  │  │  │  ├─ lib.rs        # register plugin, migrations, command
 │  │  │  │  ├─ timer.rs      # alarm akhir sesi + notifikasi
 │  │  │  │  ├─ secrets.rs    # keyring → Credential Manager
-│  │  │  │  └─ fetch.rs      # fetch_ical + moodle_ws (reqwest + User-Agent)
+│  │  │  │  └─ fetch.rs      # fetch_ical + moodle_ws + worker_request + weather_fetch (reqwest + User-Agent)
 │  │  │  ├─ migrations/      # 0001_init.sql, ...
 │  │  │  ├─ capabilities/default.json
 │  │  │  ├─ Cargo.toml
@@ -703,6 +706,8 @@ Hasil tiap task dicatat di `docs/spikes/<task>.md`. **Jangan tulis secret, token
   - Today bento: sapaan, statistik besar, bar deadline, fokus 7 hari, cincin timer, checklist hari ini (centang langsung), kalender minggu (jadi daftar di layar sempit).
   - Restyle Timer, Deadlines, Tasks, Settings (nama panggilan + target fokus harian), dialog interupsi.
   - *AC:* `pnpm test` + `pnpm typecheck` lulus; di build terinstall tidak ada scroll horizontal di 1440×900, 1280×800, 960×720, 720×640; total fokus minggu sama dengan data sesi; centang checklist mengubah task/deadline; kontrol timer dari Today sinkron dengan halaman Timer.
+- [ ] **P1.14 Efek cuaca** (D28, di luar rencana awal atas permintaan user): kode selesai 2026-11-11 (`lib/sources/weather.ts` + test, `weatherFetch.ts`, `components/WeatherProvider.tsx`, `SkyBackground`, Settings → Weather, chip Today, baris Kala, kaca basah saat hujan). Dites di `tauri dev`: fetch asli Bandung tersimpan di cache (`weather_fetch` jalan), semua efek dicek lewat preview, tanpa scroll horizontal di 720 px, efek hujan dilihat user di app. Belum dicek di build terinstall: ganti kota, toggle off, offline.
+  - *AC:* ganti kota di Settings → chip Today dan efek ikut dalam satu refresh; tiap kondisi (lewat Preview) tampil di semua halaman dengan teks kartu tetap terbaca; toggle off → tidak ada request cuaca dan latar kembali seperti biasa; offline/gagal → app normal, efek hilang setelah data > 2 jam, error tanpa URL; reduced motion → tanpa animasi; `pnpm test` + `pnpm typecheck` lulus.
 
 ### Phase 2: Bot & Sync
 - [x] Worker `dayboard-bot` + D1 + migration `0001_init.sql` (section 8.2), secret via `wrangler secret put`.

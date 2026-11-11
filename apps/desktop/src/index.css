@@ -151,6 +151,197 @@
     }
   }
 
+  /* ---- Efek cuaca (D27). Semua lapisan terang supaya teks gelap tetap kontras. ---- */
+  .wx-layer {
+    position: absolute;
+    inset: 0;
+    animation: wx-in 1.2s ease both;
+  }
+  .clouds {
+    transition: opacity 1.2s ease, filter 1.2s ease;
+  }
+  .clouds-hot {
+    opacity: 0;
+  }
+  .clouds-cloudy,
+  .clouds-drizzle {
+    filter: grayscale(0.2) brightness(0.97);
+  }
+  .clouds-rain,
+  .clouds-storm {
+    filter: grayscale(0.5) brightness(0.9);
+  }
+  .cloud-extra {
+    background: radial-gradient(closest-side, rgb(241 245 249 / 0.95), rgb(241 245 249 / 0));
+  }
+
+  .wx-tint-clear {
+    background: radial-gradient(circle at 88% 6%, rgb(254 243 199 / 0.45), transparent 45%);
+  }
+  .wx-tint-hot {
+    background:
+      radial-gradient(circle at 88% 6%, rgb(253 186 116 / 0.55), transparent 55%),
+      linear-gradient(180deg, rgb(254 215 170 / 0.45) 0%, rgb(254 243 199 / 0.35) 60%, rgb(253 230 138 / 0.35) 100%);
+  }
+  .wx-tint-cloudy {
+    background: linear-gradient(180deg, rgb(203 213 225 / 0.45) 0%, rgb(226 232 240 / 0.2) 100%);
+  }
+  .wx-tint-fog {
+    background: linear-gradient(180deg, rgb(203 213 225 / 0.55) 0%, rgb(241 245 249 / 0.7) 100%);
+  }
+  .wx-tint-drizzle {
+    background: linear-gradient(180deg, rgb(148 163 184 / 0.35) 0%, rgb(203 213 225 / 0.2) 100%);
+  }
+  .wx-tint-rain {
+    background: linear-gradient(180deg, rgb(100 116 139 / 0.45) 0%, rgb(148 163 184 / 0.25) 100%);
+  }
+  .wx-tint-storm {
+    background: linear-gradient(180deg, rgb(51 65 85 / 0.5) 0%, rgb(100 116 139 / 0.32) 100%);
+  }
+
+  /* Matahari: pendar di pojok kanan atas; versi panas lebih besar + sinar berputar + fatamorgana. */
+  .wx-sun {
+    position: absolute;
+    top: -9rem;
+    right: -7rem;
+    width: 26rem;
+    height: 26rem;
+    border-radius: 9999px;
+    background: radial-gradient(circle, rgb(254 240 138 / 0.9) 0%, rgb(253 224 71 / 0.45) 35%, rgb(253 224 71 / 0) 70%);
+    animation: wx-pulse 6s ease-in-out infinite;
+  }
+  .wx-hot .wx-sun {
+    top: -12rem;
+    right: -10rem;
+    width: 38rem;
+    height: 38rem;
+    background: radial-gradient(circle, rgb(255 251 235 / 1) 0%, rgb(253 186 116 / 0.7) 28%, rgb(251 146 60 / 0.25) 50%, rgb(251 146 60 / 0) 70%);
+    animation-duration: 3.5s;
+  }
+  .wx-rays {
+    position: absolute;
+    top: -40rem;
+    right: -40rem;
+    width: 90rem;
+    height: 90rem;
+    background: repeating-conic-gradient(from 0deg, rgb(254 215 170 / 0.28) 0deg 6deg, transparent 6deg 18deg);
+    mask-image: radial-gradient(circle, black 0%, transparent 55%);
+    animation: wx-spin 120s linear infinite;
+  }
+  .wx-haze {
+    position: absolute;
+    inset: auto -10% 0 -10%;
+    height: 35%;
+    background: repeating-linear-gradient(180deg, rgb(255 237 213 / 0.35) 0 14px, transparent 14px 30px);
+    filter: blur(6px);
+    mask-image: linear-gradient(to top, black, transparent);
+    animation: wx-shimmer 4s ease-in-out infinite alternate;
+  }
+
+  .wx-fog {
+    position: absolute;
+    left: -30%;
+    width: 160%;
+    height: 14rem;
+    border-radius: 9999px;
+    background: radial-gradient(closest-side, rgb(226 232 240 / 0.95), rgb(226 232 240 / 0));
+    filter: blur(12px);
+    animation: wx-fog 50s ease-in-out infinite alternate;
+  }
+
+  /* Hujan: tetes tipis miring, posisi/kecepatan dari CSS var per tetes (lihat SkyBackground). */
+  .wx-rain {
+    inset: -10% -15%;
+    transform: rotate(12deg);
+  }
+  .raindrop {
+    position: absolute;
+    top: 0;
+    left: var(--x);
+    width: 1.5px;
+    height: var(--h);
+    border-radius: 9999px;
+    background: linear-gradient(to bottom, rgb(71 85 105 / 0), rgb(71 85 105 / var(--o)));
+    animation: rain-fall var(--s) linear infinite;
+    animation-delay: var(--d);
+    will-change: transform;
+  }
+  .wx-flash {
+    position: absolute;
+    inset: 0;
+    background: rgb(255 255 255 / 0.9);
+    opacity: 0;
+    animation: wx-flash 9s linear infinite;
+  }
+
+  /* Kaca basah (latar): titik air dengan pantulan cahaya di kiri atas + bayangan tipis di bawah. */
+  .pane-bead,
+  .pane-runner {
+    position: absolute;
+    border-radius: 50% 50% 50% 50% / 45% 45% 55% 55%;
+    background: radial-gradient(
+      circle at 38% 32%,
+      rgb(255 255 255 / 0.95) 0 12%,
+      rgb(255 255 255 / 0.25) 32%,
+      rgb(148 163 184 / 0.18) 62%,
+      rgb(71 85 105 / 0.42) 100%
+    );
+    box-shadow:
+      0 1px 1.5px rgb(15 23 42 / 0.18),
+      inset 0 -1px 1px rgb(255 255 255 / 0.6);
+  }
+  /* Tetes besar meluncur turun dengan jejak air di atasnya. */
+  .pane-runner {
+    animation: pane-run var(--run-s) cubic-bezier(0.55, 0, 0.75, 0.6) infinite;
+    animation-delay: var(--run-d);
+    will-change: transform;
+  }
+  .pane-runner::before {
+    content: "";
+    position: absolute;
+    bottom: 60%;
+    left: 50%;
+    width: 38%;
+    height: 22vh;
+    transform: translateX(-50%);
+    border-radius: 9999px;
+    background: linear-gradient(to bottom, rgb(255 255 255 / 0), rgb(255 255 255 / 0.45) 70%, rgb(148 163 184 / 0.3));
+  }
+
+  /* Kartu kaca kena air: bintik kecil di pinggir atas/bawah supaya teks tetap terbaca.
+     Hanya background-image yang diubah, jadi warna kaca bawaan tetap. */
+  .wx-wet .glass,
+  .wx-wet .glass-strong {
+    --bead: radial-gradient(circle at 38% 32%, rgb(255 255 255 / 0.95) 0 18%, rgb(255 255 255 / 0.2) 40%, rgb(100 116 139 / 0.35) 72%, transparent 76%);
+    background-image: var(--bead), var(--bead), var(--bead), var(--bead), var(--bead), var(--bead), var(--bead), var(--bead), var(--bead);
+    background-position: 6% 4px, 18% 9px, 47% 3px, 71% 6px, 93% 4px, 3% calc(100% - 5px), 36% calc(100% - 3px), 64% calc(100% - 8px), 88% calc(100% - 4px);
+    background-size: 9px 10px, 6px 7px, 7px 8px, 11px 12px, 6px 7px, 8px 9px, 6px 7px, 10px 11px, 7px 8px;
+    background-repeat: no-repeat;
+  }
+  /* Tombol bulat kecil (refresh, settings): cukup 2 bintik kecil supaya tidak penuh. */
+  .wx-wet .glass-strong.size-11 {
+    background-image: var(--bead), var(--bead);
+    background-position: 28% 14%, 74% 80%;
+    background-size: 5px 6px, 4px 5px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pane-runner {
+      display: none;
+    }
+    .wx-layer,
+    .wx-sun,
+    .wx-rays,
+    .wx-haze,
+    .wx-fog {
+      animation: none;
+    }
+    .raindrop,
+    .wx-flash {
+      display: none;
+    }
+  }
+
   /* Kartu muncul bergelombang; delay diatur lewat style --i (indeks). */
   .rise {
     animation: rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
@@ -178,6 +369,69 @@
 @keyframes grow-up {
   from {
     transform: scaleY(0);
+  }
+}
+@keyframes wx-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes wx-pulse {
+  50% {
+    transform: scale(1.06);
+    opacity: 0.85;
+  }
+}
+@keyframes wx-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes wx-shimmer {
+  to {
+    transform: translateY(-8px) scaleY(1.05);
+    opacity: 0.7;
+  }
+}
+@keyframes wx-fog {
+  to {
+    transform: translateX(15%);
+  }
+}
+/* Tetes jendela: diam sebentar di atas, lalu meluncur makin cepat ke bawah. */
+@keyframes pane-run {
+  0%,
+  25% {
+    transform: translateY(0);
+  }
+  100% {
+    transform: translateY(115vh);
+  }
+}
+@keyframes rain-fall {
+  from {
+    transform: translateY(-15vh);
+  }
+  to {
+    transform: translateY(125vh);
+  }
+}
+/* Kilat dua kedip cepat, lalu jeda panjang. */
+@keyframes wx-flash {
+  0%,
+  80%,
+  83.5%,
+  100% {
+    opacity: 0;
+  }
+  81% {
+    opacity: 0.55;
+  }
+  82% {
+    opacity: 0.1;
+  }
+  83% {
+    opacity: 0.4;
   }
 }
 @keyframes cloud-drift {

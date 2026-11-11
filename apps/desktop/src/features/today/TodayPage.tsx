@@ -1,5 +1,26 @@
 import { useEffect, useState } from "react";
-import { BookOpen, CalendarClock, CheckCircle2, File, Folder, Globe, Link2, Moon, Play, Sun, Sunrise, Sunset, Timer } from "lucide-react";
+import {
+  BookOpen,
+  CalendarClock,
+  CheckCircle2,
+  Cloud,
+  CloudDrizzle,
+  CloudFog,
+  CloudLightning,
+  CloudRain,
+  File,
+  Folder,
+  Globe,
+  Link2,
+  Moon,
+  Play,
+  Sun,
+  Sunrise,
+  Sunset,
+  ThermometerSun,
+  Timer,
+  type LucideIcon,
+} from "lucide-react";
 import { deadlineUrgency, urgencyLabel } from "@dayboard/shared";
 import { Badge, URGENCY_ICON, URGENCY_STYLE } from "@/components/Badge";
 import { Card } from "@/components/Card";
@@ -9,6 +30,8 @@ import { useNavigate } from "@/components/Nav";
 import { useSkyPeriod } from "@/components/SkyBackground";
 import { SegmentedBar, StatNumber } from "@/components/Stats";
 import { useSync } from "@/components/SyncProvider";
+import { useWeather } from "@/components/WeatherProvider";
+import { conditionLabel, weatherCondition, type WeatherCondition } from "@/lib/sources/weather";
 import { Button } from "@/components/ui/button";
 import type { CalendarEventRow, FocusSessionRow, PinnedPathRow } from "@/lib/db";
 import { formatDate, formatDateTime, greeting, jakartaWeekStart, nowIso } from "@/lib/time";
@@ -33,6 +56,26 @@ import { deadlineBreakdown, formatHours, todayChecklist, weeklyFocus, type Check
 
 const KIND_ICON = { file: File, folder: Folder, url: Globe } as const;
 const PERIOD_ICON = { morning: Sunrise, afternoon: Sun, evening: Sunset, night: Moon } as const;
+const WEATHER_ICON: Record<WeatherCondition, { icon: LucideIcon; className: string }> = {
+  clear: { icon: Sun, className: "text-amber-500" },
+  hot: { icon: ThermometerSun, className: "text-orange-500" },
+  cloudy: { icon: Cloud, className: "text-slate-500" },
+  fog: { icon: CloudFog, className: "text-slate-400" },
+  drizzle: { icon: CloudDrizzle, className: "text-sky-600" },
+  rain: { icon: CloudRain, className: "text-sky-700" },
+  storm: { icon: CloudLightning, className: "text-indigo-700" },
+};
+
+/** Suhu + kondisi + kota di baris tanggal hero (D27). */
+function WeatherChip({ temp, condition, place }: { temp: number; condition: WeatherCondition; place: string }) {
+  const { icon: Icon, className } = WEATHER_ICON[condition];
+  return (
+    <span className="ml-1 inline-flex items-center gap-1.5 rounded-full bg-white/60 px-2.5 py-0.5 text-xs text-slate-700">
+      <Icon className={`size-3.5 ${className}`} />
+      {Math.round(temp)}° {conditionLabel(condition)} · {place}
+    </span>
+  );
+}
 const WEEK_MS = 7 * 24 * 60 * 60_000;
 
 export function TodayPage() {
@@ -40,6 +83,7 @@ export function TodayPage() {
   const navigate = useNavigate();
   const { version } = useSync();
   const period = useSkyPeriod();
+  const { weather } = useWeather();
   const [deadlines, setDeadlines] = useState<DeadlineListRow[]>([]);
   const [tasks, setTasks] = useState<TaskListRow[]>([]);
   const [pinned, setPinned] = useState<PinnedPathRow[]>([]);
@@ -127,6 +171,7 @@ export function TodayPage() {
             <div className="min-w-0 pb-2">
               <p className="mb-1 flex items-center gap-2 text-sm text-muted-foreground">
                 <PeriodIcon className="size-4 text-amber-500" /> {formatDate(now)}
+                {weather && <WeatherChip temp={weather.now.tempC} condition={weatherCondition(weather.now)} place={weather.place.name} />}
               </p>
               <h1 className="text-4xl font-light tracking-tight sm:text-5xl">{greeting(period, settings.displayName)}</h1>
             </div>

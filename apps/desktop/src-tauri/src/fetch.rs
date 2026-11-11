@@ -94,6 +94,23 @@ pub async fn moodle_ws(function: String, params: HashMap<String, String>) -> Res
     Ok(body)
 }
 
+/// Cuaca Open-Meteo (D27). Publik tanpa API key, jadi tidak ada secret. Hanya 2 endpoint
+/// yang di-whitelist supaya JS tidak bisa memakai command ini untuk fetch URL bebas.
+#[tauri::command]
+pub async fn weather_fetch(endpoint: String, params: HashMap<String, String>) -> Result<String, String> {
+    let url = match endpoint.as_str() {
+        "forecast" => "https://api.open-meteo.com/v1/forecast",
+        "geocode" => "https://geocoding-api.open-meteo.com/v1/search",
+        _ => return Err("weather endpoint not allowed".into()),
+    };
+    let resp = client()?.get(url).query(&params).send().await.map_err(|e| describe(&e))?;
+    let status = resp.status();
+    if !status.is_success() {
+        return Err(format!("HTTP {}", status.as_u16()));
+    }
+    resp.text().await.map_err(|e| describe(&e))
+}
+
 /// Request ke Worker bot (sync Phase 2). Hanya 3 endpoint yang diizinkan; URL Worker dan
 /// `device_token` dibaca dari Credential Manager, jadi JS cuma memilih endpoint + body.
 /// Mengembalikan body respons (JSON) sebagai string.

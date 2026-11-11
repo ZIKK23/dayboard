@@ -1,6 +1,7 @@
 // State karakter Kala untuk seluruh app (satu sumber, dipakai hero Today, Timer, dan nav).
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useSync } from "@/components/SyncProvider";
+import { useWeather } from "@/components/WeatherProvider";
 import type { TaskRow } from "@/lib/db";
 import { nowIso } from "@/lib/time";
 import { listDeadlines, type DeadlineListRow } from "@/features/deadlines/queries";
@@ -35,6 +36,7 @@ const RELOAD_MS = 60_000;
 export function KalaProvider({ children }: { children: ReactNode }) {
   const timer = useTimer();
   const { lms, calendar, bot, version } = useSync();
+  const { condition } = useWeather();
   const [deadlines, setDeadlines] = useState<DeadlineListRow[]>([]);
   const [tasks, setTasks] = useState<Pick<TaskRow, "status" | "completed_at">[]>([]);
   const [todayMinutes, setTodayMinutes] = useState(0);
@@ -85,7 +87,14 @@ export function KalaProvider({ children }: { children: ReactNode }) {
     line: (salt = 0) =>
       kalaLine(
         mood,
-        { now, todayMinutes, goalMinutes, minutesLeft: left, deadline: urgent && { title: urgent.title, course: urgent.course_name ?? urgent.course_code } },
+        {
+          now,
+          todayMinutes,
+          goalMinutes,
+          minutesLeft: left,
+          deadline: urgent && { title: urgent.title, course: urgent.course_name ?? urgent.course_code },
+          weather: condition,
+        },
         salt,
       ),
     progress: focusProgress(timer.state, now),

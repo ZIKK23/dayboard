@@ -91,6 +91,14 @@ describe("kalaLine", () => {
     expect(all).toContain("Basis Data");
     expect([0, 1, 2].map((s) => kalaLine("goal", ctx, s)).join(" ")).toContain("3h goal");
   });
+  it("cuaca menambah baris di idle/break saja", () => {
+    const lines = (mood: "idle" | "break" | "focus", weather: "rain" | "clear") =>
+      [0, 1, 2, 3, 4].map((s) => kalaLine(mood, { ...ctx, weather }, s)).join(" ");
+    expect(lines("idle", "rain")).toMatch(/Rain/i);
+    expect(lines("break", "rain")).toMatch(/Rain/i);
+    expect(lines("focus", "rain")).not.toMatch(/Rain/i);
+    expect(lines("idle", "clear")).not.toMatch(/Rain|scorching/i);
+  });
 });
 
 describe("worldState", () => {

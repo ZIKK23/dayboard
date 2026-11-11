@@ -73,6 +73,7 @@ pub fn run() {
             fetch::fetch_ical,
             fetch::moodle_ws,
             fetch::worker_request,
+            fetch::weather_fetch,
             timer::alarm_set,
             timer::alarm_cancel,
             backup_prune,

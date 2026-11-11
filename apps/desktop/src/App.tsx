@@ -11,6 +11,7 @@ import { TimerPage } from "@/features/timer/TimerPage";
 import { TimerNavBadge } from "@/features/timer/TimerNavBadge";
 import { TimerProvider } from "@/features/timer/TimerProvider";
 import { SyncProvider } from "@/components/SyncProvider";
+import { WeatherProvider, useWeather } from "@/components/WeatherProvider";
 import { KalaAvatar } from "@/features/kala/Kala";
 import { KalaProvider } from "@/features/kala/KalaProvider";
 import { DeadlinesPage } from "@/features/deadlines/DeadlinesPage";
@@ -28,12 +29,22 @@ const PAGES = {
 
 const PILL_PAGES: PageId[] = ["today", "timer", "deadlines", "tasks"];
 
+/** Latar langit + efek cuaca; dipisah supaya bisa membaca WeatherProvider. */
+function WeatherSky() {
+  const period = useSkyPeriod();
+  const { condition } = useWeather();
+  // Kartu kaca ikut "basah" saat hujan (bintik air di index.css, kelas di <html>).
+  const wet = condition === "drizzle" || condition === "rain" || condition === "storm";
+  useEffect(() => {
+    document.documentElement.classList.toggle("wx-wet", wet);
+  }, [wet]);
+  return <SkyBackground period={period} condition={condition} />;
+}
+
 export default function App() {
   const [page, setPage] = useState<PageId>("today");
   const [target, setTarget] = useState<NavTarget>(null);
   const [dbError, setDbError] = useState<string | null>(null);
-  const period = useSkyPeriod();
-
   // Buka DB sekali saat start supaya migration jalan sebelum halaman mana pun query.
   useEffect(() => {
     getDb().catch((e) => setDbError(String(e)));
@@ -62,8 +73,9 @@ export default function App() {
   return (
     <TimerProvider>
       <SyncProvider>
+        <WeatherProvider>
         <KalaProvider>
-        <SkyBackground period={period} />
+        <WeatherSky />
         <div className="flex h-screen flex-col overflow-hidden">
           <header className="relative z-20 flex shrink-0 items-center gap-3 px-4 py-4 sm:px-6">
             <button type="button" onClick={() => go("today")} className="flex items-center gap-2 rounded-full pr-2" aria-label="Dayboard, go to Today">
@@ -127,6 +139,7 @@ export default function App() {
           </main>
         </div>
         </KalaProvider>
+        </WeatherProvider>
       </SyncProvider>
     </TimerProvider>
   );

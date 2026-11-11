@@ -1,4 +1,5 @@
 // Logika murni Settings (tanpa I/O): nilai default, normalisasi, validasi pinned path, urutan.
+import type { Place } from "@/lib/sources/weather";
 
 export type AppSettings = {
   focusMinutes: number;
@@ -13,7 +14,13 @@ export type AppSettings = {
   displayName: string | null;
   /** Target fokus harian (menit) untuk cincin progres Today. */
   dailyGoalMinutes: number;
+  /** Efek cuaca di latar + chip Today (D27). */
+  weatherEnabled: boolean;
+  /** Lokasi cuaca, dipilih lewat pencarian kota di Settings. */
+  weatherPlace: Place;
 };
+
+export const DEFAULT_WEATHER_PLACE: Place = { name: "Bandung", lat: -6.9175, lon: 107.6191 };
 
 export const DEFAULT_SETTINGS: AppSettings = {
   focusMinutes: 45,
@@ -24,7 +31,19 @@ export const DEFAULT_SETTINGS: AppSettings = {
   taProjectId: null,
   displayName: null,
   dailyGoalMinutes: 180,
+  weatherEnabled: true,
+  weatherPlace: DEFAULT_WEATHER_PLACE,
 };
+
+/** Lokasi tersimpan valid kalau nama terisi dan koordinat dalam rentang bumi; selain itu default. */
+function normalizePlace(raw: unknown): Place {
+  const p = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const name = typeof p.name === "string" ? p.name.trim().slice(0, 60) : "";
+  const lat = typeof p.lat === "number" ? p.lat : NaN;
+  const lon = typeof p.lon === "number" ? p.lon : NaN;
+  if (!name || !(Math.abs(lat) <= 90) || !(Math.abs(lon) <= 180)) return DEFAULT_WEATHER_PLACE;
+  return { name, lat, lon };
+}
 
 export const SETTING_LIMITS = {
   focusMinutes: { min: 1, max: 180 },
@@ -56,6 +75,8 @@ export function normalizeSettings(raw: unknown): AppSettings {
     taProjectId: str(r.taProjectId),
     displayName: str(r.displayName)?.slice(0, 40) ?? null,
     dailyGoalMinutes: clampInt(r.dailyGoalMinutes, DEFAULT_SETTINGS.dailyGoalMinutes, SETTING_LIMITS.dailyGoalMinutes),
+    weatherEnabled: typeof r.weatherEnabled === "boolean" ? r.weatherEnabled : DEFAULT_SETTINGS.weatherEnabled,
+    weatherPlace: normalizePlace(r.weatherPlace),
   };
 }
 

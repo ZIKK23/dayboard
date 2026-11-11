@@ -72,6 +72,20 @@ describe("normalizeSettings: sesi TA", () => {
   });
 });
 
+describe("normalizeSettings: cuaca", () => {
+  it("default aktif di Bandung", () => {
+    expect(normalizeSettings(undefined)).toMatchObject({ weatherEnabled: true, weatherPlace: { name: "Bandung" } });
+    expect(normalizeSettings({ weatherEnabled: false }).weatherEnabled).toBe(false);
+    expect(normalizeSettings({ weatherEnabled: "no" }).weatherEnabled).toBe(true);
+  });
+  it("lokasi valid dipertahankan, yang rusak → default", () => {
+    expect(normalizeSettings({ weatherPlace: { name: " Jakarta ", lat: -6.2, lon: 106.8 } }).weatherPlace).toEqual({ name: "Jakarta", lat: -6.2, lon: 106.8 });
+    expect(normalizeSettings({ weatherPlace: { name: "X", lat: 100, lon: 0 } }).weatherPlace.name).toBe("Bandung");
+    expect(normalizeSettings({ weatherPlace: { name: "", lat: 0, lon: 0 } }).weatherPlace.name).toBe("Bandung");
+    expect(normalizeSettings({ weatherPlace: { name: "X", lat: "1", lon: 0 } }).weatherPlace.name).toBe("Bandung");
+  });
+});
+
 describe("normalizeSettings: nama & target harian", () => {
   it("default dan batas", () => {
     expect(normalizeSettings(undefined)).toMatchObject({ displayName: null, dailyGoalMinutes: 180 });
