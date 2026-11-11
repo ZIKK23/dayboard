@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { TaskRow } from "@/lib/db";
-import { groupByStatus, nextCompletedAt, priorityTasks, validateTask } from "./tasks";
+import type { FocusSessionRow, TaskRow } from "@/lib/db";
+import { groupByStatus, groupSubtasks, nextCompletedAt, priorityTasks, sessionsByTask, taskProgress, validateTask } from "./tasks";
 
 // Senin 9 Nov 2026 10:00 WIB
 const NOW = "2026-11-09T03:00:00.000Z";
@@ -64,5 +64,56 @@ describe("priorityTasks", () => {
       task({ title: "Selesai", priority: 1, status: "done" }),
     ];
     expect(priorityTasks(tasks, NOW).map((t) => t.title)).toEqual(["Doing", "Tinggi", "Telat", "Due malam ini"]);
+  });
+});
+
+const session = (task_id: string | null, minutes: number, ended = true): FocusSessionRow => ({
+  id: crypto.randomUUID(),
+  task_id,
+  project_id: null,
+  lms_deadline_id: null,
+  label: null,
+  planned_minutes: 45,
+  started_at: NOW,
+  paused_at: null,
+  paused_ms: 0,
+  last_tick_at: NOW,
+  ended_at: ended ? new Date(Date.parse(NOW) + minutes * 60_000).toISOString() : null,
+  end_reason: ended ? "completed" : null,
+});
+
+describe("estimasi sesi", () => {
+  it("validateTask: kosong boleh, 1–20 bilangan bulat", () => {
+    expect(validateTask({ title: "x", estSessions: null })).toBeNull();
+    expect(validateTask({ title: "x", estSessions: 4 })).toBeNull();
+    expect(validateTask({ title: "x", estSessions: 0 })).not.toBeNull();
+    expect(validateTask({ title: "x", estSessions: 21 })).not.toBeNull();
+    expect(validateTask({ title: "x", estSessions: 2.5 })).not.toBeNull();
+    expect(validateTask({ title: "x", estSessions: Number.NaN })).not.toBeNull();
+  });
+
+  it("sessionsByTask: per task, sesi tanpa task dan sesi aktif diabaikan", () => {
+    const counts = sessionsByTask([session("a", 45), session("a", 30), session("b", 10), session(null, 45), session("a", 45, false), session("c", 0.1)]);
+    expect(counts.get("a")).toEqual({ sessions: 2, minutes: 75 });
+    expect(counts.get("b")).toEqual({ sessions: 1, minutes: 10 });
+    expect(counts.size).toBe(2);
+  });
+
+  it("taskProgress: sesi task + subtask dijumlah, progres subtask", () => {
+    const parent = task({ id: "p", est_sessions: 4 });
+    const subs = [task({ id: "s1", parent_id: "p", status: "done" }), task({ id: "s2", parent_id: "p" })];
+    const counts = sessionsByTask([session("p", 45), session("s1", 45), session("s2", 20), session("other", 45)]);
+    expect(taskProgress(parent, subs, counts)).toEqual({ actual: 3, minutes: 110, est: 4, subDone: 1, subTotal: 2 });
+    expect(taskProgress(task({ id: "z" }), [], counts)).toEqual({ actual: 0, minutes: 0, est: null, subDone: 0, subTotal: 0 });
+  });
+
+  it("groupSubtasks: per parent, belum selesai dulu lalu nomor", () => {
+    const a = task({ parent_id: "p", status: "done" });
+    const b = task({ parent_id: "p" });
+    const c = task({ parent_id: "q" });
+    const g = groupSubtasks([a, b, c, task({})]);
+    expect(g.get("p")?.map((t) => t.id)).toEqual([b.id, a.id]);
+    expect(g.get("q")).toHaveLength(1);
+    expect(g.size).toBe(2);
   });
 });

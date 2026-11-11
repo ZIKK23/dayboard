@@ -122,6 +122,12 @@ export function formatCountdown(ms: number): string {
   return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
 }
 
+/** Sesi selesai yang fokusnya ≥ 1 menit. Sesi tes beberapa detik tidak dihitung sebagai sesi di Stats/Tasks. */
+export function isCountable(r: FocusSessionRow): boolean {
+  if (!r.ended_at || !r.end_reason) return false;
+  return focusDurationMs({ ...rowToSession(r), endedAt: r.ended_at, endReason: r.end_reason }) >= 60_000;
+}
+
 /** Jumlah sesi dan total menit fokus dari record yang sudah selesai. */
 export function summarize(rows: FocusSessionRow[]): { sessions: number; minutes: number } {
   let total = 0;

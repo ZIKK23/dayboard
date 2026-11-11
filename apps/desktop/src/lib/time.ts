@@ -48,6 +48,12 @@ export function formatDate(iso: string): string {
   return `${parts.weekday}, ${parts.day} ${parts.month} ${parts.year}`;
 }
 
+/** "9 Nov" (WIB), untuk label sumbu grafik. */
+export function formatDayMonth(iso: string): string {
+  const parts = Object.fromEntries(dateFmt.formatToParts(new Date(iso)).map((p) => [p.type, p.value]));
+  return `${parts.day} ${parts.month}`;
+}
+
 /** "07:00" (24 jam, WIB) */
 export function formatTime(iso: string): string {
   const parts = Object.fromEntries(timeFmt.formatToParts(new Date(iso)).map((p) => [p.type, p.value]));

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentType } from "react";
-import { CalendarClock, LayoutDashboard, ListTodo, Settings, Timer, type LucideIcon } from "lucide-react";
+import { CalendarClock, CalendarDays, ChartColumn, LayoutDashboard, ListTodo, Settings, Timer, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getDb } from "@/lib/db";
 import { runDailyBackup } from "@/lib/backup";
@@ -14,20 +14,24 @@ import { SyncProvider } from "@/components/SyncProvider";
 import { WeatherProvider, useWeather } from "@/components/WeatherProvider";
 import { KalaAvatar } from "@/features/kala/Kala";
 import { KalaProvider } from "@/features/kala/KalaProvider";
+import { CalendarPage } from "@/features/calendar/CalendarPage";
 import { DeadlinesPage } from "@/features/deadlines/DeadlinesPage";
 import { TasksPage } from "@/features/tasks/TasksPage";
+import { StatsPage } from "@/features/stats/StatsPage";
 import { SettingsPage } from "@/features/settings/SettingsPage";
 
 // Navigasi berbasis state, tanpa router (D10).
 const PAGES = {
   today: { label: "Today", icon: LayoutDashboard, component: TodayPage },
   timer: { label: "Timer", icon: Timer, component: TimerPage },
+  calendar: { label: "Calendar", icon: CalendarDays, component: CalendarPage },
   deadlines: { label: "Deadlines", icon: CalendarClock, component: DeadlinesPage },
   tasks: { label: "Tasks", icon: ListTodo, component: TasksPage },
+  stats: { label: "Stats", icon: ChartColumn, component: StatsPage },
   settings: { label: "Settings", icon: Settings, component: SettingsPage },
 } satisfies Record<PageId, { label: string; icon: LucideIcon; component: ComponentType }>;
 
-const PILL_PAGES: PageId[] = ["today", "timer", "deadlines", "tasks"];
+const PILL_PAGES: PageId[] = ["today", "timer", "calendar", "deadlines", "tasks", "stats"];
 
 /** Latar langit + efek cuaca; dipisah supaya bisa membaca WeatherProvider. */
 function WeatherSky() {

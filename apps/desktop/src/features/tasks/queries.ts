@@ -1,10 +1,10 @@
 // Query SQLite untuk tasks & projects. SQL polos + parameter binding, satu statement per operasi (D14).
-import { execute, select, type ProjectRow, type TaskRow, type TaskStatus } from "@/lib/db";
+import { execute, select, type FocusSessionRow, type ProjectRow, type TaskRow, type TaskStatus } from "@/lib/db";
 import { nextCompletedAt, type TaskInput } from "./tasks";
 
 export type TaskListRow = TaskRow & { project_name: string | null; project_color: string | null };
 
-/** Task utama (subtask belum tampil di UI). */
+/** Task utama (tanpa subtask). Dipakai juga Today, Kala, dan snapshot bot, jadi subtask tidak ikut ke sana. */
 export function listTasks(): Promise<TaskListRow[]> {
   return select<TaskListRow>(
     `SELECT t.*, p.name AS project_name, p.color AS project_color
@@ -14,13 +14,35 @@ export function listTasks(): Promise<TaskListRow[]> {
   );
 }
 
-/** Nomor pendek = MAX(num)+1 di statement yang sama. Mengembalikan id task baru. */
-export async function createTask(t: TaskInput, now: string): Promise<string> {
+/** Semua subtask (satu level: parent-nya selalu task utama). */
+export function listSubtasks(): Promise<TaskRow[]> {
+  return select<TaskRow>("SELECT * FROM tasks WHERE parent_id IS NOT NULL ORDER BY num");
+}
+
+/** Sesi fokus selesai yang tertaut ke task, untuk dibandingkan dengan est_sessions. */
+export function listTaskSessions(): Promise<FocusSessionRow[]> {
+  return select<FocusSessionRow>("SELECT * FROM focus_sessions WHERE task_id IS NOT NULL AND ended_at IS NOT NULL");
+}
+
+/** Nomor pendek = MAX(num)+1 di statement yang sama. `parentId` diisi untuk subtask. Mengembalikan id task baru. */
+export async function createTask(t: TaskInput, now: string, parentId: string | null = null): Promise<string> {
   const id = crypto.randomUUID();
   await execute(
-    `INSERT INTO tasks (id, num, project_id, title, notes, priority, status, due_at, source, completed_at, created_at, updated_at)
-     SELECT $1, COALESCE(MAX(num), 0) + 1, $2, $3, $4, $5, $6, $7, 'manual', $8, $9, $9 FROM tasks`,
-    [id, t.projectId, t.title.trim(), t.notes.trim() || null, t.priority, t.status, t.dueAt, t.status === "done" ? now : null, now],
+    `INSERT INTO tasks (id, num, project_id, parent_id, title, notes, priority, status, due_at, est_sessions, source, completed_at, created_at, updated_at)
+     SELECT $1, COALESCE(MAX(num), 0) + 1, $2, $3, $4, $5, $6, $7, $8, $9, 'manual', $10, $11, $11 FROM tasks`,
+    [
+      id,
+      t.projectId,
+      parentId,
+      t.title.trim(),
+      t.notes.trim() || null,
+      t.priority,
+      t.status,
+      t.dueAt,
+      t.estSessions,
+      t.status === "done" ? now : null,
+      now,
+    ],
   );
   return id;
 }
@@ -28,9 +50,20 @@ export async function createTask(t: TaskInput, now: string): Promise<string> {
 export async function updateTask(prev: TaskRow, t: TaskInput, now: string): Promise<void> {
   await execute(
     `UPDATE tasks SET project_id = $2, title = $3, notes = $4, priority = $5, status = $6, due_at = $7,
-       completed_at = $8, updated_at = $9
+       est_sessions = $8, completed_at = $9, updated_at = $10
      WHERE id = $1`,
-    [prev.id, t.projectId, t.title.trim(), t.notes.trim() || null, t.priority, t.status, t.dueAt, nextCompletedAt(prev, t.status, now), now],
+    [
+      prev.id,
+      t.projectId,
+      t.title.trim(),
+      t.notes.trim() || null,
+      t.priority,
+      t.status,
+      t.dueAt,
+      t.estSessions,
+      nextCompletedAt(prev, t.status, now),
+      now,
+    ],
   );
 }
 

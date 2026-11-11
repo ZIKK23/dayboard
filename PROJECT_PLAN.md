@@ -55,6 +55,7 @@
 | D26 | **(P2) Tugas baru / deadline berubah dideteksi di cron, bukan saat `PUT /snapshot`.** Meta `notified_deadlines` (JSON uid → due ternormalisasi) mencatat apa yang sudah dikabarkan; cron membandingkan snapshot dengan peta itu dan memperbarui entri hanya setelah Telegram menjawab ok, jadi pesan gagal dicoba lagi (di `PUT /snapshot` pesan gagal akan hilang karena snapshot lama sudah diganti). Konsekuensi: kabar bisa telat ≤ 15 menit (bot lama: tiap jam). Run pertama mengisi peta tanpa mengirim. Deadline yang hilang dari snapshot (selesai/dikumpulkan) tetap di peta sampai due + 7 hari, jadi kalau batal ditandai selesai, atau diperpanjang setelah lewat, tidak dianggap tugas baru. Peta disimpan setelah tiap pesan terkirim; meta rusak → seed ulang diam-diam. Snapshot tanpa deadline **tidak** dipakai untuk seeding (berlaku juga untuk `reminders_seeded`), supaya push pertama yang berisi tidak membanjiri chat. Review Opus 2026-11-10 diterapkan. Deadline berubah juga me-reset reminder (kunci `reminder_sent` memuat due). |
 | D27 | **Logo app "Over the board" (2026-11-11).** Kala mengintip dari balik papan checklist di langit pagi, palet Fajar. Sumber vektor: `apps/desktop/public/logo.svg` (juga favicon). Ikon di `apps/desktop/src-tauri/icons/` di-generate dari file itu dengan `pnpm -F desktop exec tauri icon public/logo.svg -o <folder sementara>`, lalu hanya file yang sudah ada yang ditimpa (tanpa folder android/ios). | Dipilih user dari 6 konsep. Menggantikan ikon bawaan Tauri. |
 | D28 | **(P1.14) Efek cuaca dari Open-Meteo (2026-11-11).** Cuaca "sekarang" (`current=weather_code,is_day,temperature_2m,apparent_temperature`) diambil lewat command Rust `weather_fetch(endpoint, params)` dengan 2 endpoint di-whitelist (`forecast`, `geocode`); API publik tanpa key, jadi tidak ada secret baru. Lokasi dipilih lewat pencarian kota di Settings → Weather (default Bandung), disimpan di setting `app` (`weatherEnabled`, `weatherPlace`). Cache terakhir di setting `weather`; fetch saat start, tiap 30 menit, dan saat bangun dari sleep; data > 2 jam dianggap basi (efek hilang). Kode WMO → kondisi `clear`/`hot`/`cloudy`/`fog`/`drizzle`/`rain`/`storm`; `hot` = siang, cerah, suhu terasa ≥ 32 °C. Efek CSS murni di `SkyBackground` (semua halaman): tint, tetes hujan, kilat, matahari + sinar, kabut, dan saat hujan "kaca basah" (titik air + tetes mengalir di latar, bintik kecil di pinggir kartu `.glass`/`.glass-strong` lewat kelas `wx-wet` di `<html>`); mati saat reduced motion (tinggal tint). Chip suhu di hero Today; Kala menambah baris cuaca hanya di mood idle/break. Gagal fetch tidak dicatat di `fetch_log` dan tidak membuat Kala "error". Preview efek di Settings (tidak disimpan). | Permintaan user: dashboard ikut cuaca asli. Open-Meteo gratis tanpa akun. Tanpa perubahan skema DB dan tanpa dependency baru. |
+| D29 | **Phase 3 bagian desktop dimulai saat uji paralel Phase 2 (2026-11-11).** Phase 2 tinggal menunggu 7 hari uji paralel dengan `lms-reminder`, jadi user memilih mulai Phase 3 yang **hanya desktop** (timeline, subtask + estimasi sesi, stats). Bot/Worker tidak diubah sampai uji paralel selesai, supaya hitungan 7 hari tidak mulai ulang. Detail: halaman baru **Calendar** (Day/Week; grid jam 07–21 dipakai bersama kartu minggu Today; slot kosong = celah antar event timed ≥ 1 sesi fokus, mulai dari sekarang; navigasi hanya bermakna di rentang cache kemarin s/d +14 hari) dan **Stats** (7 hari/30 hari/12 minggu; total, rata-rata per hari, streak sekarang/terbaik, task selesai, rincian per project dan per matkul). Subtask satu level (`parent_id`), tidak ikut `listTasks` sehingga Today, Kala, dan snapshot bot tidak berubah (kontrak D22 tetap). `est_sessions` dibandingkan dengan sesi aktual task + subtask-nya. Sesi < 1 menit (tes/batal cepat) tidak dihitung sebagai sesi di Stats, streak, dan progres task. | Tanpa dependency baru, tanpa perubahan Rust, tanpa migration (kolom sudah ada di `0001_init.sql`). |
 
 ### 0.2 Review kritis v0.1 (yang diubah dan kenapa)
 
@@ -201,13 +202,13 @@ Gua mahasiswa Sistem Informasi semester akhir yang lagi ngerjain TA. Kerjaan gua
 ### 5.4 Calendar
 - Sumber: secret iCal Google Calendar (read-only).
 - **Phase 1:** agenda list hari ini dan 7 hari ke depan. RRULE, EXDATE, dan RECURRENCE-ID di-expand di desktop pakai `ical.js`, zona Asia/Jakarta.
-- **Phase 3:** timeline hari/minggu gabungan event + deadline LMS, plus slot kosong untuk sesi fokus.
+- **Phase 3:** timeline hari/minggu gabungan event + deadline LMS, plus slot kosong untuk sesi fokus. Halaman **Calendar** (Day/Week); slot kosong yang sedang berlangsung punya tombol Start focus (D29).
 - **Phase 4:** OAuth (write) untuk auto-block slot fokus. Consent screen di-set "In production" supaya refresh token nggak expired tiap 7 hari.
 
 ### 5.5 Tasks & Projects
 - Project (misalnya "TA", "Capstone", "PPL") berisi task.
 - Field task: judul, project, prioritas (1–3), due date (opsional), status `inbox | todo | doing | done`, nomor pendek `#num` (untuk `/done` di Telegram).
-- Subtask (`parent_id`) dan estimasi sesi (`est_sessions`) sudah ada di schema. UI-nya di Phase 3.
+- Subtask (`parent_id`, satu level) dan estimasi sesi (`est_sessions`): UI Phase 3 (D29). Badge sesi aktual/estimasi (sesi task + subtask) dan progres subtask; subtask tidak ikut snapshot bot.
 - Deadline LMS bisa di-"promote" jadi task.
 - Task dari Telegram (`/add`) masuk ke Inbox.
 
@@ -220,6 +221,7 @@ Gua mahasiswa Sistem Informasi semester akhir yang lagi ngerjain TA. Kerjaan gua
 - Opsional (Phase 3): daftar file yang terakhir diubah di folder TA.
 
 ### 5.7 Stats (Phase 3)
+- Halaman **Stats** dengan rentang 7 hari / 30 hari / 12 minggu (D29).
 - Jam fokus per hari, per minggu, per project/matkul.
 - Streak hari dengan minimal 1 sesi fokus.
 - Jumlah task selesai.
@@ -515,7 +517,7 @@ dayboard/
 │  ├─ desktop/
 │  │  ├─ src/
 │  │  │  ├─ features/
-│  │  │  │  ├─ today/  timer/  deadlines/  agenda/  tasks/  workspace/  settings/
+│  │  │  │  ├─ today/  timer/  calendar/  deadlines/  agenda/  tasks/  stats/  workspace/  settings/
 │  │  │  ├─ lib/
 │  │  │  │  ├─ db.ts         # koneksi + helper query typed
 │  │  │  │  ├─ time.ts       # UTC ↔ Asia/Jakarta, format
@@ -729,9 +731,13 @@ Hasil tiap task dicatat di `docs/spikes/<task>.md`. **Jangan tulis secret, token
   - Mulai 2026-11-10 (semua fitur kesetaraan sudah live). Log harian + langkah pensiun: `docs/lms-reminder-parity.md`. Paling cepat selesai 2026-11-16.
 
 ### Phase 3: Calendar, Tasks, Stats
-- [ ] Timeline hari/minggu gabungan event + deadline, plus slot kosong.
+Bagian desktop dimulai 2026-11-11 saat uji paralel Phase 2 (D29). Bagian bot menunggu uji paralel selesai.
+- [x] Timeline hari/minggu gabungan event + deadline, plus slot kosong.
+  - 2026-11-11: `features/calendar/` (`timeline.ts` + test, `TimeGrid.tsx` dipakai juga kartu minggu Today, `CalendarPage.tsx`). Dicek di `tauri dev` dengan data kalender asli: event & deadline di jam WIB yang benar, slot kosong + tombol Start focus di slot yang sedang berlangsung (tombol tidak diklik supaya tidak membuat sesi di data asli).
 - [ ] UI subtask + `est_sessions` (dibandingkan dengan sesi aktual).
-- [ ] Stats & streak.
+  - 2026-11-11: kode selesai (`tasks.ts` + test: `sessionsByTask`, `groupSubtasks`, `taskProgress`, validasi estimasi; `Subtasks.tsx`; input "Est. sessions" di editor). **Belum dicek di app:** DB lokal tidak punya task, jadi alur buat task + subtask + sesi 1 menit dari subtask dicek user.
+- [x] Stats & streak.
+  - 2026-11-11: `features/stats/` (`stats.ts` + test, `queries.ts`, `StatsPage.tsx`). Dicek di `tauri dev` (7/30 hari): angka cocok dengan Today (0 menit minggu ini), sesi tes beberapa detik tidak membuat streak.
 - [ ] Bot: `/jadwal`, `/done <#num>`, reminder event 30 menit sebelumnya, recap malam/mingguan.
 - [ ] Opsional: daftar file TA yang terakhir diubah.
 

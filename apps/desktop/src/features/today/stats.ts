@@ -126,12 +126,12 @@ export interface GridMarker {
 export interface WeekGrid {
   blocks: GridBlock[];
   markers: GridMarker[];
-  /** Event seharian per hari (0 = Senin). */
+  /** Event seharian per hari (0 = hari pertama grid). */
   allDay: CalendarEventRow[][];
 }
 
 /** Persen posisi waktu `t` dalam jendela jam tampilan hari `dayStartMs`, dijepit 0–100. */
-function pct(t: number, dayStartMs: number): number {
+export function gridPct(t: number, dayStartMs: number): number {
   const from = dayStartMs + GRID_START_HOUR * 3_600_000;
   const span = (GRID_END_HOUR - GRID_START_HOUR) * 3_600_000;
   return Math.min(100, Math.max(0, ((t - from) / span) * 100));
@@ -139,12 +139,17 @@ function pct(t: number, dayStartMs: number): number {
 
 /** Tata letak grid jam Senin–Minggu: blok kuliah (overlap berdampingan) dan penanda deadline. */
 export function weekGridLayout(events: CalendarEventRow[], deadlines: DeadlineListRow[], weekStart: string): WeekGrid {
-  const ws = Date.parse(weekStart);
+  return gridLayout(events, deadlines, weekStart, 7);
+}
+
+/** Tata letak grid jam untuk `days` hari mulai `start` (awal hari WIB). Dipakai Today dan Calendar. */
+export function gridLayout(events: CalendarEventRow[], deadlines: DeadlineListRow[], start: string, days: number): WeekGrid {
+  const ws = Date.parse(start);
   const blocks: GridBlock[] = [];
   const markers: GridMarker[] = [];
-  const allDay: CalendarEventRow[][] = Array.from({ length: 7 }, () => []);
+  const allDay: CalendarEventRow[][] = Array.from({ length: days }, () => []);
 
-  for (let day = 0; day < 7; day++) {
+  for (let day = 0; day < days; day++) {
     const dayStart = ws + day * DAY_MS;
     const dayEnd = dayStart + DAY_MS;
     const inDay = events
@@ -167,8 +172,8 @@ export function weekGridLayout(events: CalendarEventRow[], deadlines: DeadlineLi
       if (e.all_day === 1) continue;
       const s = Math.max(Date.parse(e.start_at), dayStart);
       const en = Math.min(Date.parse(e.end_at), dayEnd);
-      const top = pct(s, dayStart);
-      const bottom = pct(en, dayStart);
+      const top = gridPct(s, dayStart);
+      const bottom = gridPct(en, dayStart);
       // Di luar jendela jam tampilan (mis. 23:00) tidak digambar.
       if (en <= dayStart + GRID_START_HOUR * 3_600_000 || s >= dayStart + GRID_END_HOUR * 3_600_000) continue;
       if (s >= clusterEnd) flush();
@@ -196,7 +201,7 @@ export function weekGridLayout(events: CalendarEventRow[], deadlines: DeadlineLi
     for (const d of deadlines) {
       const t = Date.parse(d.due_at);
       if (t >= dayStart && t < dayEnd) {
-        markers.push({ id: d.id, day, top: pct(t, dayStart), title: d.title, at: d.due_at, done: isFinished(d) });
+        markers.push({ id: d.id, day, top: gridPct(t, dayStart), title: d.title, at: d.due_at, done: isFinished(d) });
       }
     }
   }

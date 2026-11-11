@@ -3,7 +3,7 @@ import type { ProjectRow, TaskStatus } from "@/lib/db";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { fromJakartaInput, toJakartaInput } from "@/lib/time";
-import { PRIORITY_LABEL, STATUS_LABEL, STATUS_ORDER, validateTask, type Priority, type TaskInput } from "./tasks";
+import { MAX_EST_SESSIONS, PRIORITY_LABEL, STATUS_LABEL, STATUS_ORDER, validateTask, type Priority, type TaskInput } from "./tasks";
 
 export const selectClass =
   "h-10 rounded-xl border border-white/80 bg-white/70 px-3 text-sm shadow-xs outline-none backdrop-blur-md transition focus-visible:border-sky-400 focus-visible:ring-[3px] focus-visible:ring-sky-400/30";
@@ -22,16 +22,18 @@ export function TaskEditor({
 }) {
   const [t, setT] = useState<TaskInput>(initial);
   const [due, setDue] = useState(initial.dueAt ? toJakartaInput(initial.dueAt) : "");
+  const [est, setEst] = useState(initial.estSessions ? String(initial.estSessions) : "");
   const [error, setError] = useState<string | null>(null);
   const set = <K extends keyof TaskInput>(k: K, v: TaskInput[K]) => setT((prev) => ({ ...prev, [k]: v }));
 
   async function save() {
-    const err = validateTask(t);
+    const estSessions = est.trim() ? Number(est) : null;
+    const err = validateTask({ ...t, estSessions });
     if (err) return setError(err);
     const dueAt = due ? fromJakartaInput(due) : null;
     if (due && !dueAt) return setError("Invalid due format.");
     try {
-      await onSave({ ...t, dueAt });
+      await onSave({ ...t, dueAt, estSessions });
     } catch (e) {
       setError(String(e));
     }
@@ -95,6 +97,21 @@ export function TaskEditor({
             Clear due
           </Button>
         )}
+        <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          Est. sessions
+          <Input
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={MAX_EST_SESSIONS}
+            step={1}
+            aria-label="Estimated focus sessions"
+            placeholder="–"
+            className="w-20"
+            value={est}
+            onChange={(e) => setEst(e.target.value)}
+          />
+        </label>
       </div>
       {error && <p className="text-xs text-destructive">{error}</p>}
       <div className="flex justify-end gap-2">

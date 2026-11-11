@@ -4,9 +4,19 @@ import type { Urgency } from "@dayboard/shared";
 import { cn } from "@/lib/utils";
 
 /** Badge kecil membulat dengan ikon opsional. */
-export function Badge({ icon: Icon, className, children }: { icon?: LucideIcon; className?: string; children: ReactNode }) {
+export function Badge({
+  icon: Icon,
+  className,
+  title,
+  children,
+}: {
+  icon?: LucideIcon;
+  className?: string;
+  title?: string;
+  children: ReactNode;
+}) {
   return (
-    <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium", className)}>
+    <span title={title} className={cn("inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium", className)}>
       {Icon && <Icon aria-hidden className="size-3" />}
       {children}
     </span>

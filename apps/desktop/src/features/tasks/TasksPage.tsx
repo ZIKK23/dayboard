@@ -1,5 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlarmClock, Check, CheckCircle2, Flag, FolderKanban, GraduationCap, Inbox, ListTodo, Pencil, Play, Plus, Trash2, Undo2, Zap, type LucideIcon } from "lucide-react";
+import {
+  AlarmClock,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  Flag,
+  FolderKanban,
+  GraduationCap,
+  Inbox,
+  ListChecks,
+  ListTodo,
+  Pencil,
+  Play,
+  Plus,
+  Timer,
+  Trash2,
+  Undo2,
+  Zap,
+  type LucideIcon,
+} from "lucide-react";
 import { urgencyLabel } from "@dayboard/shared";
 import { Badge } from "@/components/Badge";
 import { Card } from "@/components/Card";
@@ -9,13 +28,24 @@ import { ConfirmButton } from "@/components/ConfirmButton";
 import { useNavigate, useNavTarget } from "@/components/Nav";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import type { ProjectRow, TaskStatus } from "@/lib/db";
+import type { FocusSessionRow, ProjectRow, TaskRow, TaskStatus } from "@/lib/db";
 import { formatDateTime, nowIso } from "@/lib/time";
 import { TONE_CLASS, type Tone } from "@/lib/tones";
 import { cn } from "@/lib/utils";
 import { useTimer } from "@/features/timer/TimerProvider";
-import { EMPTY_TASK, groupByStatus, PRIORITY_LABEL, STATUS_LABEL, taskToInput, validateTask } from "./tasks";
-import { createTask, deleteTask, listProjects, listTasks, setTaskStatus, updateTask, type TaskListRow } from "./queries";
+import { EMPTY_TASK, groupByStatus, groupSubtasks, PRIORITY_LABEL, sessionsByTask, STATUS_LABEL, taskProgress, taskToInput, validateTask } from "./tasks";
+import {
+  createTask,
+  deleteTask,
+  listProjects,
+  listSubtasks,
+  listTasks,
+  listTaskSessions,
+  setTaskStatus,
+  updateTask,
+  type TaskListRow,
+} from "./queries";
+import { Subtasks } from "./Subtasks";
 import { selectClass, TaskEditor } from "./TaskEditor";
 import { ProjectsPanel } from "./ProjectsPanel";
 
@@ -45,21 +75,32 @@ export function TasksPage() {
   const [showDone, setShowDone] = useState(false);
   const [showProjects, setShowProjects] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
+  const [subtasks, setSubtasks] = useState<TaskRow[]>([]);
+  const [sessions, setSessions] = useState<FocusSessionRow[]>([]);
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [title, setTitle] = useState("");
   const [error, setError] = useState<string | null>(null);
   const highlightRef = useRef<HTMLLIElement | null>(null);
 
   const reload = useCallback(() => {
-    Promise.all([listTasks(), listProjects()])
-      .then(([t, p]) => {
+    Promise.all([listTasks(), listProjects(), listSubtasks(), listTaskSessions()])
+      .then(([t, p, st, ss]) => {
         setTasks(t);
         setProjects(p);
+        setSubtasks(st);
+        setSessions(ss);
       })
       .catch((e) => setError(String(e)));
   }, []);
 
-  // Muat ulang juga saat sesi fokus berganti (status "doing" diubah timer).
-  useEffect(reload, [reload, timer.state.kind]);
+  // Muat ulang juga saat sesi fokus berganti (status "doing" diubah timer) atau ada sesi baru tercatat.
+  useEffect(reload, [reload, timer.state.kind, timer.recordsVersion]);
+  const toggleExpanded = (id: string) =>
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
 
   // Datang dari halaman lain dengan target task: tampilkan meski selesai, lalu scroll ke sana.
   const targetTask = target?.taskId ? tasks.find((t) => t.id === target.taskId) : undefined;
@@ -89,7 +130,10 @@ export function TasksPage() {
   const timerBusy = timer.state.kind === "focusing" || timer.state.kind === "paused";
   const activeProjects = projects.filter((p) => !p.archived);
 
-  async function startFocus(t: TaskListRow) {
+  const subsByParent = groupSubtasks(subtasks);
+  const counts = sessionsByTask(sessions);
+
+  async function startFocus(t: TaskRow) {
     await timer.start({ taskId: t.id, projectId: t.project_id, lmsDeadlineId: t.lms_deadline_id, label: t.title });
     navigate("timer");
   }
@@ -166,6 +210,10 @@ export function TasksPage() {
                 const done = t.status === "done";
                 const label = !done && t.due_at ? urgencyLabel(t.due_at, now) : null;
                 const highlighted = t.id === target?.taskId;
+                const subs = subsByParent.get(t.id) ?? [];
+                const progress = taskProgress(t, subs, counts);
+                const open = expanded.has(t.id);
+                const over = progress.est !== null && progress.actual > progress.est;
                 return (
                   <li
                     key={t.id}
@@ -204,6 +252,20 @@ export function TasksPage() {
                             )}
                             {t.source === "lms" && <Badge icon={GraduationCap} className="bg-sky-100 text-sky-800">LMS</Badge>}
                             {label && <Badge icon={AlarmClock} className="bg-amber-100 text-amber-800">{label}</Badge>}
+                            {(progress.est !== null || progress.actual > 0) && (
+                              <Badge
+                                icon={Timer}
+                                className={over ? "bg-rose-100 text-rose-700" : "bg-emerald-100 text-emerald-800"}
+                                title={`${progress.actual} focus session${progress.actual === 1 ? "" : "s"} (${progress.minutes} min)${progress.est !== null ? ` of ${progress.est} estimated` : ""}`}
+                              >
+                                {progress.est !== null ? `${progress.actual}/${progress.est}` : progress.actual}
+                              </Badge>
+                            )}
+                            {progress.subTotal > 0 && (
+                              <Badge icon={ListChecks} className="bg-white/80 text-slate-700">
+                                {progress.subDone}/{progress.subTotal}
+                              </Badge>
+                            )}
                           </div>
                           {(t.due_at || t.notes) && (
                             <p className="mt-0.5 truncate text-xs text-muted-foreground">
@@ -214,6 +276,15 @@ export function TasksPage() {
                           )}
                         </div>
                         <div className="flex shrink-0 items-center">
+                          <Button
+                            size="icon-sm"
+                            variant="ghost"
+                            title={open ? "Hide subtasks" : "Subtasks"}
+                            aria-expanded={open}
+                            onClick={() => toggleExpanded(t.id)}
+                          >
+                            <ChevronDown className={cn("transition-transform motion-reduce:transition-none", !open && "-rotate-90")} />
+                          </Button>
                           <Button
                             size="icon-sm"
                             variant="ghost"
@@ -241,6 +312,9 @@ export function TasksPage() {
                           </ConfirmButton>
                         </div>
                       </div>
+                    )}
+                    {open && editing !== t.id && (
+                      <Subtasks parent={t} items={subs} counts={counts} timerBusy={timerBusy} onStartFocus={startFocus} act={act} />
                     )}
                   </li>
                 );

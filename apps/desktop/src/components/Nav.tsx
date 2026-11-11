@@ -1,7 +1,7 @@
 import { createContext, useContext } from "react";
 
 // Navigasi berbasis state (D10): halaman bisa pindah ke halaman lain lewat useNavigate().
-export type PageId = "today" | "timer" | "deadlines" | "tasks" | "settings";
+export type PageId = "today" | "timer" | "calendar" | "deadlines" | "tasks" | "stats" | "settings";
 
 /** Item yang perlu disorot di halaman tujuan, mis. task tertentu di halaman Tasks. */
 export type NavTarget = { taskId?: string } | null;

@@ -298,7 +298,7 @@ export function TodayPage() {
           now={now}
           index={5}
           className="md:col-span-2 lg:col-span-3 xl:col-span-2"
-          onOpen={() => navigate("deadlines")}
+          onOpen={() => navigate("calendar")}
         />
       </div>
     </div>
