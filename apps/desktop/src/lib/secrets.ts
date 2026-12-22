@@ -8,7 +8,7 @@ export type SecretKey = "lms_ical_url" | "gcal_ical_url" | "moodle_ws_token" | "
 export const SECRETS: { key: SecretKey; label: string; hint: string; optional?: boolean }[] = [
   { key: "lms_ical_url", label: "LMS iCal URL", hint: "Moodle → Calendar → Export calendar → Get calendar URL" },
   { key: "gcal_ical_url", label: "Google iCal secret address", hint: "Google Calendar → Settings → your calendar → Secret address in iCal format" },
-  { key: "moodle_ws_token", label: "Moodle WS token", hint: "See docs/spikes/moodle-ws.md", optional: true },
+  { key: "moodle_ws_token", label: "Moodle WS token", hint: "Paste the token, or the whole moodlemobile://token=… URL (decoded automatically)", optional: true },
   { key: "worker_url", label: "Bot Worker URL", hint: "https://<name>.workers.dev (Phase 2, syncs to Telegram)", optional: true },
   { key: "device_token", label: "Bot device token", hint: "Same as the DEVICE_TOKEN secret on the Worker", optional: true },
 ];

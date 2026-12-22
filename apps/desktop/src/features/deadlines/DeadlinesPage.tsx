@@ -106,7 +106,7 @@ export function DeadlinesPage() {
               Deadlines are coming from iCal for now (no assignment links, only ±60 days ahead). To get a new token: log in to
               the LMS in your browser, open DevTools → Network (tick Preserve log), open{" "}
               <code>/admin/tool/mobile/launch.php?service=moodle_mobile_app&amp;passport=1&amp;urlscheme=moodlemobile</code>,
-              copy the token from the <code>Location</code> header, then save it in Settings → Moodle WS token.
+              copy the URL of the red <code>token=…</code> request (or the <code>Location</code> header) and paste it as-is into Settings → Moodle WS token.
             </p>
             </div>
           </div>
