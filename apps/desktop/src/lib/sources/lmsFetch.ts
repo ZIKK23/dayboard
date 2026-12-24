@@ -71,7 +71,7 @@ async function applyPlan(plan: SyncPlan, now: string, firstRun: boolean): Promis
       [c.code, c.name, c.moodleCourseId],
     );
   }
-  // Fetch pertama (tabel kosong): jangan tandai semua sebagai "baru" (seperti first run reminder.py).
+  // Fetch pertama (tabel kosong): jangan tandai semua sebagai "baru".
   const seenAt = firstRun ? now : null;
   for (const { id, item } of plan.inserts) {
     await execute(

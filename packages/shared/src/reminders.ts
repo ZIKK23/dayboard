@@ -1,4 +1,4 @@
-// Logika cron bot (port lms-reminder, section 0.4 & 6.1). Murni: `now` dan state selalu dari parameter.
+// Logika cron bot (section 0.4 & 6.1). Murni: `now` dan state selalu dari parameter.
 //
 // Reminder: yang dikirim hanya threshold TERKECIL yang sudah terlewati, sekali saja; semua threshold
 // yang lebih besar ikut ditandai terkirim. Kunci "terkirim" memuat due_at, jadi kalau deadline
@@ -11,7 +11,7 @@ const HOUR = 60 * 60_000;
 const DAY = 24 * HOUR;
 const WIB_OFFSET_MS = 7 * HOUR;
 
-/** Urut dari terbesar ke terkecil (sama dengan REMINDERS di lms-reminder). */
+/** Urut dari terbesar ke terkecil. */
 export const THRESHOLDS = [
   { key: "7d", label: "7 days", ms: 7 * DAY },
   { key: "3d", label: "3 days", ms: 3 * DAY },
@@ -96,7 +96,7 @@ export function formatActivated(count: number): string {
   return `✅ Bot active. Watching ${count} deadline${count === 1 ? "" : "s"}.`;
 }
 
-// ---- tugas baru / deadline berubah (item P2 #5, setara lms-reminder) ----
+// ---- tugas baru / deadline berubah (D26) ----
 
 /** uid → due_at (ternormalisasi) yang terakhir sudah dikabarkan ke Telegram. Disimpan di meta D1. */
 export type NotifiedMap = Record<string, string>;

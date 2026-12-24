@@ -128,7 +128,7 @@ export async function runCron(db: D1Database, send: Send, now: string): Promise<
     // Sama dengan seeding "changes": snapshot kosong belum jadi patokan, jangan seed dulu.
     if (!meta.has("reminders_seeded") && data.deadlines.length === 0) return;
     if (!meta.has("reminders_seeded")) {
-      // Run pertama: jangan banjiri chat dengan reminder yang sudah dikirim lms-reminder.
+      // Run pertama: jangan banjiri chat dengan reminder untuk threshold lama.
       // Threshold yang SUDAH terlewati ditandai tanpa dikirim; threshold berikutnya jalan normal.
       await db.batch([
         ...due.flatMap((r) => r.mark.map((k) => mark.bind(r.deadline.uid, normalizeDue(r.deadline.dueAt), k, now))),

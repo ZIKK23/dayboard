@@ -1,7 +1,7 @@
 # Dayboard — Project Plan (v0.2)
 
 > **Dayboard** (day + dashboard): papan kendali harian untuk belajar dan kerja. Repo: `dayboard`.
-> Status: **PLANNING FINAL — siap masuk Phase 0.** Belum ada kode.
+> Status: **Phase 1 dan 2 selesai dibuat, Phase 3 berjalan** (lihat section 11).
 > Sumber kebenaran untuk keputusan teknis: **section 0 (Decision Log)**. Kalau ada bagian lain yang bertentangan, Decision Log yang menang.
 
 ---
@@ -9,7 +9,7 @@
 ## Changelog
 
 **v0.2 (2026-11-08)**
-- Review kritis v0.1 (section 0.2), verifikasi klaim teknis (section 0.3), dan review repo `lms-reminder` (section 0.4).
+- Review kritis v0.1 (section 0.2), verifikasi klaim teknis (section 0.3), dan aturan reminder (section 0.4).
 - Open Questions v0.1 sudah diputuskan semua. Lihat Decision Log.
 - **Supabase dihapus.** Bot dan cloud DB pindah ke Cloudflare Workers + D1.
 - **Sync dua arah (outbox + LWW) diganti** snapshot push + inbox commands.
@@ -31,7 +31,7 @@
 | D2 | **Moodle: Web Service (WS) jadi sumber utama deadline, iCal jadi fallback.** *(Dikonfirmasi P0.1, 2026-11-08.)* Token diambil lewat alur SSO app mobile (`admin/tool/mobile/launch.php`). | P0.1 membuktikan WS aktif, dan token bisa didapat untuk akun Office365 tanpa password. WS memberi URL activity (cmid), nama matkul lengkap, dan status submission. iCal **kehilangan** tugas di luar ±60 hari ke depan dan tidak punya URL. Detail: `docs/spikes/moodle-ws.md`. |
 | D3 | **Google Calendar lewat secret iCal (read-only).** Agenda hari ini/7 hari masuk **Phase 1**, timeline mingguan + slot kosong di Phase 3, OAuth (write) di Phase 4. | Today view tanpa jadwal nggak memenuhi tujuan "satu layar". Write ke kalender belum dibutuhkan. |
 | D4 | **Bot: Cloudflare Workers + D1 + 1 Cron Trigger (tiap 15 menit).** | User nggak mau Supabase. D1 itu SQLite, jadi dialeknya sama dengan DB lokal. Gratis dan cuma 1 platform. Free plan cuma dapat CPU 10ms per invocation, jadi **bot nggak parsing iCal**: desktop yang push agenda yang sudah di-expand. |
-| D5 | **Monorepo baru `dayboard`** (pnpm workspace): `apps/desktop`, `apps/bot`, `packages/shared`. `lms-reminder` **tidak di-merge**. | `lms-reminder` itu Python, history-nya penuh commit otomatis, dan masih jalan. Logikanya di-port ke TS. Repo lama dipensiunkan setelah bot baru setara fiturnya (section 6.4). |
+| D5 | **Monorepo baru `dayboard`** (pnpm workspace): `apps/desktop`, `apps/bot`, `packages/shared`. | Desktop dan bot memakai tipe dan logika yang sama, jadi cukup ditulis dan dites sekali. |
 | D6 | **Sync = snapshot push + inbox commands.** Desktop adalah satu-satunya penulis data asli. | Untuk 1 user, sync dua arah dengan LWW itu overkill dan paling rawan bug (lihat 0.2). Dengan satu penulis, nggak ada konflik yang perlu diresolve. Detail di section 7.2. |
 | D7 | **Secret disimpan di Windows Credential Manager** (crate Rust `keyring`, command `secret_set`/`secret_status`/`secret_delete`; **nilai secret nggak pernah dikirim ke JS**, cuma dibaca di Rust). Fetch ke sumber eksternal (iCal LMS, iCal Google, Moodle WS) dilakukan di Rust. | Token Moodle WS = akses penuh ke akun LMS, jadi nggak boleh di file plaintext. Fetch dari Rust juga menghindari CORS di WebView dan secret nggak perlu lewat JS. |
 | D8 | **Sesi break tidak dicatat** di `focus_sessions` (break cuma state timer). Subtask, `est_sessions`, status `doing`, dan deteksi baru/berubah di desktop **tetap ada**. | Stats cuma butuh data fokus. Kolom subtask/est_sessions sudah ada di schema sejak awal, tapi UI-nya baru di Phase 3. |
@@ -51,11 +51,11 @@
 | D22 | **(P2) Kontrak & sync bot.** Kontrak snapshot/inbox + validator ada di `packages/shared/src/types.ts` dan dipakai dua sisi; waktu wajib ISO UTC berakhiran `Z`, teks dipotong 500 karakter (`clipText`), satu item rusak → seluruh snapshot ditolak (400). Desktop memanggil Worker hanya lewat command Rust `worker_request` (3 endpoint di-whitelist, wajib https). **URL Worker disimpan di Credential Manager** (`worker_url`) walau bukan rahasia, supaya tujuan `device_token` tidak bisa diatur dari JS. Command `add` memakai id command sebagai id task, jadi penerapan ulang tidak menggandakan task walau tanpa transaksi (D14). Sync jalan setelah tiap fetch LMS/kalender dan minimal tiap 15 menit; perubahan task di desktop ikut terkirim paling lambat 15 menit (belum ada push per perubahan). Worker memangkas command inbox > 30 hari (sudah di-ack maupun yang tak pernah bisa diterapkan). |
 | D23 | **(P2) Webhook Telegram.** `POST /telegram` diverifikasi header `X-Telegram-Bot-Api-Secret-Token` (perbandingan waktu konstan) dan hanya melayani `TG_CHAT_ID`; chat lain dibalas 200 kosong tanpa log isi. Balasan dikirim sebagai **isi respons webhook** (`method: sendMessage`), jadi command interaktif tidak butuh `TG_TOKEN` dan tidak ada fetch keluar (cron tetap pakai Bot API). Error di handler tetap dijawab 200 supaya Telegram tidak mengulang update. `/add` tidak menambah baris ke snapshot `tasks` (nomor `#num` baru ada setelah desktop menerapkan); sebagai gantinya `/today` menampilkan judul `/add` yang belum di-ack sebagai "Inbox (belum sinkron)". Format pesan ada di `packages/shared/src/format.ts`; judul per baris dipotong 80 karakter (matkul/project/lokasi 40, per code point supaya emoji utuh) dan tiap daftar dibatasi, sehingga kasus terburuk tetap < 4096 karakter Telegram. Id command `/add` = `tg-<update_id>-<date>` dengan `ON CONFLICT DO NOTHING`, jadi update yang dikirim ulang Telegram tidak membuat task dobel. Error setelah chat terverifikasi dibalas "⚠️ Gagal diproses" (tetap 200). Invocation log Workers dimatikan karena bisa menyimpan header secret webhook. |
 | D24 | **Teks UI dalam bahasa Inggris, desktop dan bot (2026-11-10).** Semua teks yang tampil di app desktop (label, tombol, empty state, aria-label/title, pesan error/status, notifikasi alarm timer, pesan error command Rust) dan semua pesan bot Telegram (`packages/shared/src/format.ts`, `apps/bot/src/telegram.ts`) pakai bahasa Inggris; gelembung Kala pakai bahasa Inggris casual/slang. Format tanggal desktop (`lib/time.ts`) dan bot pakai locale `en-GB` dengan zona tetap Asia/Jakarta ("Monday, 9 Nov 2026 07:00" / "Thu, 12 Nov 2026 23:59 WIB", jam 24). `SkyPeriod` jadi `morning`/`afternoon`/`evening`/`night`; periode malam disapa "Good evening" ("Good night" berarti pamit). `urgencyLabel` di `packages/shared` mengembalikan label Inggris ("Overdue", "Today", "Tomorrow", "In N days", "This week"). Data eksternal (judul tugas LMS, nama matkul, event Google Calendar, judul task user) tidak diterjemahkan. Teks pesan bot yang disebut di D23 ("Inbox (belum sinkron)", "⚠️ Gagal diproses") ikut jadi Inggris. Komentar kode tetap bahasa Indonesia. |
-| D25 | **(P2) Cron bot.** Logika keputusan murni di `packages/shared/src/reminders.ts` (threshold 7d/3d/1d/6h/1h: kirim threshold terkecil yang terlewati sekali, tandai yang lebih besar; kunci `reminder_sent` memuat `due_at` sehingga deadline berubah = reset). Morning brief dikirim sekali per tanggal WIB di jendela **06:30–10:00** (kalau cron 06:30 gagal, putaran berikutnya menyusul; lewat 10:00 dilewati). Peringatan basi kalau snapshot > 3 hari atau belum pernah ada, maksimal 1x/24 jam. Baris `reminder_sent`/meta ditulis **hanya setelah Telegram menjawab ok**, jadi pesan gagal dicoba lagi 15 menit kemudian. **Run pertama** (meta `reminders_seeded` belum ada): threshold yang sudah terlewati ditandai tanpa dikirim + satu pesan "Bot active", supaya chat tidak dibanjiri saat bot lama masih jalan paralel. Catatan reminder untuk deadline yang lewat > 24 jam dihapus. Bagian reminder/brief/basi masing-masing terisolasi (error D1 di satu bagian tidak menghentikan yang lain), `due_at` dinormalisasi di kunci reminder, fetch Telegram timeout 10 detik, dan waktu cron = `controller.scheduledTime`. SQL cron dites terhadap SQLite sungguhan (`node:sqlite` + migration asli) lewat adapter D1 khusus test. Review Opus 2026-11-10 diterapkan. |
-| D26 | **(P2) Tugas baru / deadline berubah dideteksi di cron, bukan saat `PUT /snapshot`.** Meta `notified_deadlines` (JSON uid → due ternormalisasi) mencatat apa yang sudah dikabarkan; cron membandingkan snapshot dengan peta itu dan memperbarui entri hanya setelah Telegram menjawab ok, jadi pesan gagal dicoba lagi (di `PUT /snapshot` pesan gagal akan hilang karena snapshot lama sudah diganti). Konsekuensi: kabar bisa telat ≤ 15 menit (bot lama: tiap jam). Run pertama mengisi peta tanpa mengirim. Deadline yang hilang dari snapshot (selesai/dikumpulkan) tetap di peta sampai due + 7 hari, jadi kalau batal ditandai selesai, atau diperpanjang setelah lewat, tidak dianggap tugas baru. Peta disimpan setelah tiap pesan terkirim; meta rusak → seed ulang diam-diam. Snapshot tanpa deadline **tidak** dipakai untuk seeding (berlaku juga untuk `reminders_seeded`), supaya push pertama yang berisi tidak membanjiri chat. Review Opus 2026-11-10 diterapkan. Deadline berubah juga me-reset reminder (kunci `reminder_sent` memuat due). |
+| D25 | **(P2) Cron bot.** Logika keputusan murni di `packages/shared/src/reminders.ts` (threshold 7d/3d/1d/6h/1h: kirim threshold terkecil yang terlewati sekali, tandai yang lebih besar; kunci `reminder_sent` memuat `due_at` sehingga deadline berubah = reset). Morning brief dikirim sekali per tanggal WIB di jendela **06:30–10:00** (kalau cron 06:30 gagal, putaran berikutnya menyusul; lewat 10:00 dilewati). Peringatan basi kalau snapshot > 3 hari atau belum pernah ada, maksimal 1x/24 jam. Baris `reminder_sent`/meta ditulis **hanya setelah Telegram menjawab ok**, jadi pesan gagal dicoba lagi 15 menit kemudian. **Run pertama** (meta `reminders_seeded` belum ada): threshold yang sudah terlewati ditandai tanpa dikirim + satu pesan "Bot active", supaya chat tidak dibanjiri. Catatan reminder untuk deadline yang lewat > 24 jam dihapus. Bagian reminder/brief/basi masing-masing terisolasi (error D1 di satu bagian tidak menghentikan yang lain), `due_at` dinormalisasi di kunci reminder, fetch Telegram timeout 10 detik, dan waktu cron = `controller.scheduledTime`. SQL cron dites terhadap SQLite sungguhan (`node:sqlite` + migration asli) lewat adapter D1 khusus test. Review Opus 2026-11-10 diterapkan. |
+| D26 | **(P2) Tugas baru / deadline berubah dideteksi di cron, bukan saat `PUT /snapshot`.** Meta `notified_deadlines` (JSON uid → due ternormalisasi) mencatat apa yang sudah dikabarkan; cron membandingkan snapshot dengan peta itu dan memperbarui entri hanya setelah Telegram menjawab ok, jadi pesan gagal dicoba lagi (di `PUT /snapshot` pesan gagal akan hilang karena snapshot lama sudah diganti). Konsekuensi: kabar bisa telat ≤ 15 menit. Run pertama mengisi peta tanpa mengirim. Deadline yang hilang dari snapshot (selesai/dikumpulkan) tetap di peta sampai due + 7 hari, jadi kalau batal ditandai selesai, atau diperpanjang setelah lewat, tidak dianggap tugas baru. Peta disimpan setelah tiap pesan terkirim; meta rusak → seed ulang diam-diam. Snapshot tanpa deadline **tidak** dipakai untuk seeding (berlaku juga untuk `reminders_seeded`), supaya push pertama yang berisi tidak membanjiri chat. Review Opus 2026-11-10 diterapkan. Deadline berubah juga me-reset reminder (kunci `reminder_sent` memuat due). |
 | D27 | **Logo app "Over the board" (2026-11-11).** Kala mengintip dari balik papan checklist di langit pagi, palet Fajar. Sumber vektor: `apps/desktop/public/logo.svg` (juga favicon). Ikon di `apps/desktop/src-tauri/icons/` di-generate dari file itu dengan `pnpm -F desktop exec tauri icon public/logo.svg -o <folder sementara>`, lalu hanya file yang sudah ada yang ditimpa (tanpa folder android/ios). Setelah ikon diganti, jalankan `cargo clean --release -p dayboard` di `src-tauri` sebelum `tauri build`: Cargo tidak menjalankan ulang build script saat `icon.ico` berubah, jadi exe release tetap berisi ikon lama (terjadi 2026-11-11). Kalau taskbar/Start masih menampilkan ikon lama setelah install, itu cache ikon Explorer: hapus `%LOCALAPPDATA%\Microsoft\Windows\Explorer\iconcache_*.db` lalu restart `explorer.exe`. | Dipilih user dari 6 konsep. Menggantikan ikon bawaan Tauri. |
 | D28 | **(P1.14) Efek cuaca dari Open-Meteo (2026-11-11).** Cuaca "sekarang" (`current=weather_code,is_day,temperature_2m,apparent_temperature`) diambil lewat command Rust `weather_fetch(endpoint, params)` dengan 2 endpoint di-whitelist (`forecast`, `geocode`); API publik tanpa key, jadi tidak ada secret baru. Lokasi dipilih lewat pencarian kota di Settings → Weather (default Bandung), disimpan di setting `app` (`weatherEnabled`, `weatherPlace`). Cache terakhir di setting `weather`; fetch saat start, tiap 30 menit, dan saat bangun dari sleep; data > 2 jam dianggap basi (efek hilang). Kode WMO → kondisi `clear`/`hot`/`cloudy`/`fog`/`drizzle`/`rain`/`storm`; `hot` = siang, cerah, suhu terasa ≥ 32 °C. Efek CSS murni di `SkyBackground` (semua halaman): tint, tetes hujan, kilat, matahari + sinar, kabut, dan saat hujan "kaca basah" (titik air + tetes mengalir di latar, bintik kecil di pinggir kartu `.glass`/`.glass-strong` lewat kelas `wx-wet` di `<html>`); mati saat reduced motion (tinggal tint). Chip suhu di hero Today; Kala menambah baris cuaca hanya di mood idle/break. Gagal fetch tidak dicatat di `fetch_log` dan tidak membuat Kala "error". Preview efek di Settings (tidak disimpan). | Permintaan user: dashboard ikut cuaca asli. Open-Meteo gratis tanpa akun. Tanpa perubahan skema DB dan tanpa dependency baru. |
-| D29 | **Phase 3 bagian desktop dimulai saat uji paralel Phase 2 (2026-11-11).** Phase 2 tinggal menunggu 7 hari uji paralel dengan `lms-reminder`, jadi user memilih mulai Phase 3 yang **hanya desktop** (timeline, subtask + estimasi sesi, stats). Bot/Worker tidak diubah sampai uji paralel selesai, supaya hitungan 7 hari tidak mulai ulang. Detail: halaman baru **Calendar** (Day/Week; grid jam 07–21 dipakai bersama kartu minggu Today; slot kosong = celah antar event timed ≥ 1 sesi fokus, mulai dari sekarang; navigasi hanya bermakna di rentang cache kemarin s/d +14 hari) dan **Stats** (7 hari/30 hari/12 minggu; total, rata-rata per hari, streak sekarang/terbaik, task selesai, rincian per project dan per matkul). Subtask satu level (`parent_id`), tidak ikut `listTasks` sehingga Today, Kala, dan snapshot bot tidak berubah (kontrak D22 tetap). `est_sessions` dibandingkan dengan sesi aktual task + subtask-nya. Sesi < 1 menit (tes/batal cepat) tidak dihitung sebagai sesi di Stats, streak, dan progres task. | Tanpa dependency baru, tanpa perubahan Rust, tanpa migration (kolom sudah ada di `0001_init.sql`). |
+| D29 | **Phase 3 dimulai dari bagian desktop (2026-11-11):** timeline, subtask + estimasi sesi, dan stats. Bot/Worker tidak diubah. Detail: halaman baru **Calendar** (Day/Week; grid jam 07–21 dipakai bersama kartu minggu Today; slot kosong = celah antar event timed ≥ 1 sesi fokus, mulai dari sekarang; navigasi hanya bermakna di rentang cache kemarin s/d +14 hari) dan **Stats** (7 hari/30 hari/12 minggu; total, rata-rata per hari, streak sekarang/terbaik, task selesai, rincian per project dan per matkul). Subtask satu level (`parent_id`), tidak ikut `listTasks` sehingga Today, Kala, dan snapshot bot tidak berubah (kontrak D22 tetap). `est_sessions` dibandingkan dengan sesi aktual task + subtask-nya. Sesi < 1 menit (tes/batal cepat) tidak dihitung sebagai sesi di Stats, streak, dan progres task. | Tanpa dependency baru, tanpa perubahan Rust, tanpa migration (kolom sudah ada di `0001_init.sql`). |
 
 ### 0.2 Review kritis v0.1 (yang diubah dan kenapa)
 
@@ -69,7 +69,6 @@
 8. **Yang belum ada di v0.1:**
    - Backup SQLite (data fokus berbulan-bulan cuma ada di satu file).
    - Log fetch + indikator "update terakhir" di UI.
-   - Rencana transisi dan pensiun `lms-reminder`.
    - Keamanan token Moodle WS.
    - Rentang waktu export iCal Moodle (parameter `preset_time` di URL, *perlu dicek*).
    - Aturan timezone. → D12.
@@ -88,7 +87,7 @@ Status: **Terverifikasi** (sumber resmi atau data asli), **Perlu dicek** (belum 
 | tauri-plugin-autostart di Windows | Terverifikasi | Dites di P1.11: enable/disable menulis/menghapus entri HKCU Run untuk dayboard.exe. |
 | Secure storage | Terverifikasi | Stronghold masih ada di v2, tapi butuh password/derivasi key, jadi ribet untuk kasus ini. Dipilih crate `keyring` → Windows Credential Manager (D7). |
 | `backgroundThrottling` di Windows/WebView2 | Perlu dicek | Docs Tauri bertentangan. Changelog 2.3.0 menyebut WebKit saja. Nggak diandalkan (D9). |
-| Field export iCal Moodle | **Terverifikasi dari data asli** (`calendar.ics` di `lms-reminder`, Moodle 4.5 `2024100712.01`) | Field: `UID` (`<eventid>@lms.telkomuniversity.ac.id`), `SUMMARY`, `DESCRIPTION`, `CLASS`, `LAST-MODIFIED`, `DTSTAMP`, `DTSTART` = `DTEND`, `CATEGORIES`. **Tidak ada URL dan cmid.** Angka di UID adalah id event kalender, bukan cmid. `DTSTAMP` berubah tiap request. |
+| Field export iCal Moodle | **Terverifikasi dari data asli** (export kalender Moodle 4.5 `2024100712.01`) | Field: `UID` (`<eventid>@lms.telkomuniversity.ac.id`), `SUMMARY`, `DESCRIPTION`, `CLASS`, `LAST-MODIFIED`, `DTSTAMP`, `DTSTART` = `DTEND`, `CATEGORIES`. **Tidak ada URL dan cmid.** Angka di UID adalah id event kalender, bukan cmid. `DTSTAMP` berubah tiap request. |
 | Moodle WS `core_calendar_get_action_events_by_timesort` | **Terverifikasi (P0.1)** | WS + mobile service aktif, 454 fungsi diizinkan. Token didapat via `launch.php`. Response berisi `url` (`/mod/assign/view.php?id=<cmid>`) dan `course.fullname`. Tugas yang sudah dikumpulkan tidak ikut. `instance` berisi cmid, jadi untuk `mod_assign_get_submission_status` petakan dulu ke assignid via `mod_assign_get_assignments`. Masa berlaku token: **perlu dicek**. |
 | Rentang export iCal Moodle | **Terverifikasi (P0.1)** | Tugas due 8 Jan 2027 ada di WS tapi tidak ada di iCal, jadi export cuma mencakup ±60 hari ke depan. |
 | Secret iCal Google Calendar | **Terverifikasi (P0.2)** | Fetch langsung dari laptop OK (±100 KB, 115 event, 15 RRULE, 8 EXDATE, 1 RECURRENCE-ID, TZ Asia/Jakarta). Event baru muncul di feed ±19 detik setelah dibuat. Agenda ke depan sepenuhnya dari expand RRULE. Detail: `docs/spikes/ical.md`. |
@@ -96,29 +95,20 @@ Status: **Terverifikasi** (sumber resmi atau data asli), **Perlu dicek** (belum 
 | Cloudflare Workers free plan | Terverifikasi | CPU 10ms per invocation (termasuk cron), 5 Cron Trigger per akun, 100k request/hari. IP Workers tetap IP cloud, jadi fetch LMS tetap harus dari laptop. |
 | Supabase Edge Functions + pg_cron | Terverifikasi (tidak dipakai) | Bisa, tapi project free di-pause setelah ±7 hari tidak aktif dan maksimal 2 project aktif. Dibatalkan oleh D4. |
 
-### 0.4 Review repo `lms-reminder`
+### 0.4 Aturan reminder dan parsing iCal
 
-Lokasi: `D:\Portofolio Project\Reminder LMS` (remote `ZIKK23/lms-reminder`, private). Isinya:
-- `fetch_calendar.py`: jalan di laptop via Task Scheduler. Download iCal, lalu commit + push `calendar.ics` dan `heartbeat.json`.
-- `reminder.py`: dijalankan GitHub Actions tiap jam. Baca `calendar.ics`, kirim ke Telegram, dan simpan `state.json` lewat commit.
-
-**Dipakai ulang (logikanya di-port ke TypeScript, `packages/shared`):**
 - Threshold reminder `7 hari / 3 hari / 1 hari / 6 jam / 1 jam`. Yang dikirim cuma threshold **terkecil** yang sudah terlewati, sekali saja. Semua threshold yang lebih besar ikut ditandai terkirim. Kalau due berubah, catatan terkirim di-reset.
 - Deteksi **tugas baru** dan **deadline berubah**, dengan suppress pada first run (cukup kirim "Bot aktif. N deadline dipantau").
 - Deadline yang sudah lewat berhenti dipantau.
-- `check_stale`: kalau data belum diperbarui > 3 hari, kirim peringatan maksimal 1x per 24 jam.
+- Data basi: kalau data belum diperbarui > 3 hari, kirim peringatan maksimal 1x per 24 jam.
 - Perbandingan feed yang mengabaikan baris `DTSTAMP`.
-- `to_utc`: event bertipe DATE dianggap WIB, datetime tanpa timezone dianggap UTC.
+- Waktu ke UTC: event bertipe DATE dianggap WIB, datetime tanpa timezone dianggap UTC.
 - Parsing `CATEGORIES` (bisa list atau tunggal).
 - Header `User-Agent: Mozilla/5.0` saat fetch.
 - Log error **tanpa** mencetak URL (cuma tipe error + status code).
 - Format pesan: escape HTML, `parse_mode: "HTML"`, `disable_web_page_preview: true`.
 
-**Dibuang:** git sebagai database (`state.json`/`heartbeat.json` di-commit tiap jam), Task Scheduler, dan GitHub Actions cron.
-
-**Pelajaran dari data asli:** `fetch.log` menunjukkan beberapa `URLError` saat laptop offline. Risiko data basi di cloud itu nyata, bukan teoretis, jadi indikator "update terakhir" dan peringatan basi wajib ada.
-
-**Rencana pensiun:** `lms-reminder` tetap jalan paralel sampai checklist kesetaraan (section 6.4) terpenuhi selama 7 hari berturut-turut. Setelah itu nonaktifkan task Task Scheduler dan workflow, lalu archive repo. Repo tetap private karena `calendar.ics` berisi deskripsi tugas.
+Laptop bisa offline, jadi risiko data basi di cloud itu nyata. Indikator "update terakhir" dan peringatan basi wajib ada.
 
 ---
 
@@ -131,7 +121,6 @@ Gua mahasiswa Sistem Informasi semester akhir yang lagi ngerjain TA. Kerjaan gua
 - **Jadwal** (kuliah, bimbingan, dll) ada di Google Calendar.
 - **File TA dan jurnal** ada di folder OneDrive (ter-sync ke laptop).
 - **Dokumentasi bimbingan** (buat bukti bimbingan) ada di folder Google Drive.
-- Sudah ada **bot Telegram** (`lms-reminder`, repo private) yang ngirim reminder deadline LMS.
 
 **Masalah:** buat mulai kerja, gua harus buka banyak app dan nyari folder manual. Nggak ada satu tempat yang ngasih tau "sekarang harus ngerjain apa" sekaligus langsung bisa mulai sesi fokus.
 
@@ -240,11 +229,11 @@ Gua mahasiswa Sistem Informasi semester akhir yang lagi ngerjain TA. Kerjaan gua
 
 ## 6. Telegram Bot (Remote di HP)
 
-Bot baru di Cloudflare Workers (D4) menggantikan `lms-reminder`.
+Bot jalan di Cloudflare Workers (D4).
 
 ### 6.1 Push (otomatis, dari cron tiap 15 menit)
 - **Morning brief** (06.30 WIB): agenda hari ini, deadline terdekat, task prioritas, dan "update terakhir".
-- **Reminder deadline LMS** dengan logika `lms-reminder` (threshold 7h/3h/1h/6j/1j).
+- **Reminder deadline LMS** (threshold 7h/3h/1h/6j/1j).
 - **Tugas baru / deadline berubah**: dideteksi saat desktop push snapshot.
 - **Peringatan data basi**: snapshot belum diperbarui > 3 hari, maksimal 1x per 24 jam.
 - Phase 3: reminder event kalender (30 menit sebelumnya), recap malam/mingguan.
@@ -259,15 +248,6 @@ Bot baru di Cloudflare Workers (D4) menggantikan `lms-reminder`.
 - Bot hanya merespons `TG_CHAT_ID` milik gua.
 - Request webhook diverifikasi lewat header `X-Telegram-Bot-Api-Secret-Token`.
 - Setiap pesan yang berisi data dari snapshot menyertakan "update terakhir: …".
-
-### 6.4 Checklist kesetaraan dengan `lms-reminder` (syarat pensiun)
-- [ ] Reminder 7 hari / 3 hari / 1 hari / 6 jam / 1 jam, masing-masing terkirim sekali.
-- [ ] Notifikasi tugas baru.
-- [ ] Notifikasi deadline berubah, dan catatan reminder di-reset.
-- [x] Tidak spam saat first run. (2026-11-10: seeding reminder + tugas baru di produksi tanpa banjir)
-- [ ] Peringatan data basi (> 3 hari, maksimal 1x per 24 jam).
-- [ ] Format pesan setara (judul, matkul, waktu WIB).
-- [ ] Jalan 7 hari paralel tanpa selisih dengan bot lama.
 
 ---
 
@@ -499,7 +479,7 @@ CREATE TABLE meta (                          -- last_push_at, stale_warned_at, b
 );
 ```
 
-Karena `due_at` ikut jadi bagian primary key `reminder_sent`, perubahan deadline otomatis "me-reset" reminder tanpa perlu menghapus baris lama. Itu sama dengan perilaku `lms-reminder`.
+Karena `due_at` ikut jadi bagian primary key `reminder_sent`, perubahan deadline otomatis "me-reset" reminder tanpa perlu menghapus baris lama.
 
 ## 9. Migrations Plan
 
@@ -553,7 +533,7 @@ dayboard/
 │     └─ src/
 │        ├─ types.ts         # tipe snapshot & command (kontrak desktop ⇄ bot)
 │        ├─ deadlines.ts     # urgensi, strip " is due", diff baru/berubah
-│        ├─ reminders.ts     # threshold 7d/3d/1d/6h/1h (port lms-reminder)
+│        ├─ reminders.ts     # threshold 7d/3d/1d/6h/1h
 │        └─ format.ts        # format pesan Telegram (HTML escape, WIB)
 ├─ docs/
 │  ├─ spikes/                # hasil Phase 0 (tanpa secret)
@@ -646,7 +626,7 @@ Hasil tiap task dicatat di `docs/spikes/<task>.md`. **Jangan tulis secret, token
 
 - [x] **P1.6 Fetcher deadline LMS**: kode selesai 2026-11-08 (D16). Dites dengan data asli di app terinstall: fetch WS saat startup dan tombol Refresh, 7 deadline + URL + nama matkul, tanpa duplikat, `fetch_log` tanpa URL/token. Halaman Deadlines sementara berupa daftar sederhana (dipercantik di P1.7). Kondisi offline dicek user 2026-11-11 di build terinstall: data terakhir tetap tampil, sync gagal, normal lagi setelah online.
   - `fetch.rs`: `fetch_ical(source)` dan `moodle_ws(function, params)` membaca secret dari keyring dan mengembalikan body (D13). Error dikembalikan tanpa URL.
-  - `lib/sources/lmsIcal.ts` (port `reminder.py`): parse dengan `ical.js`, strip `" is due"`, normalisasi waktu ke UTC, ambil `CATEGORIES` jadi `course_code`, auto-insert ke `courses` kalau belum ada.
+  - `lib/sources/lmsIcal.ts`: parse dengan `ical.js`, strip `" is due"`, normalisasi waktu ke UTC, ambil `CATEGORIES` jadi `course_code`, auto-insert ke `courses` kalau belum ada.
   - Upsert ke `lms_deadlines`: event baru mengisi `first_seen_at`, due berubah mengisi `previous_due_at`, event yang hilang dari feed mengisi `removed_at`.
   - **Sumber utama (D2):** `lib/sources/moodleWs.ts`.
     - `core_calendar_get_action_events_by_timesort` (`timesortfrom` = sekarang − 14 hari) → `source_uid = "ws:<event id>"`, `url`, `course_code` = shortname, nama matkul dari `course.fullname` ke tabel `courses`.
@@ -723,15 +703,13 @@ Hasil tiap task dicatat di `docs/spikes/<task>.md`. **Jangan tulis secret, token
   - 2026-11-10: kode selesai (D22). Endpoint lulus tes lokal (`wrangler dev` + D1 lokal): 401 tanpa/token salah, 400 body rusak, snapshot tersimpan, inbox → ack → hilang, ack ulang = 0. Desktop: `worker_request` (Rust), `botSync.ts`, `botSnapshot.ts` (+test), Settings "URL Worker bot" + "Device token bot". Review Fable diterapkan (ISO ketat, ukuran body dalam byte, prune command basi). Deploy 2026-11-10 (`89a36f5`). End-to-end ke Worker produksi lulus: snapshot D1 berisi 9 deadline, 0 task, 7 event agenda, dan menit fokus hari ini, sama dengan data lokal. Tombol **Tes** di Settings tidak lagi mencatat `sync` di `fetch_log`, jadi "Bot" di "Update terakhir" hanya naik saat snapshot benar-benar terkirim.
 - [x] Webhook `POST /telegram` (secret token header, whitelist chat id) dengan command `/today`, `/deadline`, `/add`.
   - 2026-11-10: kode selesai (D23), lulus tes lokal (`wrangler dev`): secret salah 401, chat lain diabaikan, `/add` masuk `inbox_commands` dan tampil di `/today` sebagai "Inbox (belum sinkron)", `/deadline` benar, format WIB di workerd cocok. Deploy `6060c57`. `TG_WEBHOOK_SECRET` diganti baru dan webhook didaftarkan (`setWebhook`, `allowed_updates: ["message"]`). Tes dari HP lulus: `/today` cocok dengan data laptop; `/add tes` masuk D1 → diterapkan desktop sebagai task #1 (inbox, sumber telegram) → di-ack → muncul di snapshot `tasks`. Menu command didaftarkan lewat BotFather `/setcommands`.
-- [x] Cron `*/15`: morning brief 06.30 WIB, reminder deadline (port `lms-reminder`), dan peringatan basi.
-  - 2026-11-10: kode selesai (D25): `reminders.ts` (+test), `apps/bot/src/cron.ts` (+test di SQLite sungguhan), handler `scheduled`. Deploy `f68bdd5`; run pertama produksi 2026-11-10 17:30 WIB: `reminders_seeded` terisi, threshold yang sudah lewat ditandai tanpa dikirim, pesan "Bot active" terkirim. Reminder/brief berikutnya diverifikasi selama uji paralel (`docs/lms-reminder-parity.md`).
+- [x] Cron `*/15`: morning brief 06.30 WIB, reminder deadline, dan peringatan basi.
+  - 2026-11-10: kode selesai (D25): `reminders.ts` (+test), `apps/bot/src/cron.ts` (+test di SQLite sungguhan), handler `scheduled`. Deploy `f68bdd5`; run pertama produksi 2026-11-10 17:30 WIB: `reminders_seeded` terisi, threshold yang sudah lewat ditandai tanpa dikirim, pesan "Bot active" terkirim.
 - [x] Deteksi tugas baru/deadline berubah (D26: di cron, bukan saat `PUT /snapshot`).
   - 2026-11-10: kode selesai: `deadlineChanges`/`seedNotified`/`pruneNotified` di `reminders.ts` (+test), bagian "changes" di `cron.ts` (+test SQLite). Deploy `68e54e5`; seed produksi diam-diam: `notified_deadlines` berisi 9 entri = 9 deadline di snapshot.
-- [ ] Jalan paralel dengan `lms-reminder` sampai checklist 6.4 terpenuhi, lalu pensiunkan alur lama.
-  - Mulai 2026-11-10 (semua fitur kesetaraan sudah live). Log harian + langkah pensiun: `docs/lms-reminder-parity.md`. Paling cepat selesai 2026-11-16.
 
 ### Phase 3: Calendar, Tasks, Stats
-Bagian desktop dimulai 2026-11-11 saat uji paralel Phase 2 (D29). Bagian bot menunggu uji paralel selesai.
+Bagian desktop dimulai 2026-11-11 (D29).
 - [x] Timeline hari/minggu gabungan event + deadline, plus slot kosong.
   - 2026-11-11: `features/calendar/` (`timeline.ts` + test, `TimeGrid.tsx` dipakai juga kartu minggu Today, `CalendarPage.tsx`). Dicek di `tauri dev` dengan data kalender asli: event & deadline di jam WIB yang benar, slot kosong + tombol Start focus di slot yang sedang berlangsung (tombol tidak diklik supaya tidak membuat sesi di data asli).
 - [ ] UI subtask + `est_sessions` (dibandingkan dengan sesi aktual).
@@ -760,7 +738,7 @@ Bagian desktop dimulai 2026-11-11 saat uji paralel Phase 2 (D29). Bagian bot men
   - `TG_WEBHOOK_SECRET`.
 - **Desktop:** secret di Windows Credential Manager via `secret_set`/`secret_status` (D7, D13). JS cuma menyentuh secret saat user menginput di Settings. Fetch dilakukan di Rust.
 - **Bot:** `wrangler secret put TG_TOKEN | TG_CHAT_ID | DEVICE_TOKEN | TG_WEBHOOK_SECRET`. Dev lokal pakai `.dev.vars` (gitignored).
-- **Log:** cuma tipe error + status code, tanpa URL dan tanpa body response (aturan dari `lms-reminder`).
+- **Log:** cuma tipe error + status code, tanpa URL dan tanpa body response.
 - **Fixture test:** data sintetis atau yang sudah diredaksi. Jangan copy `calendar.ics` asli mentah-mentah.
 - **Tauri capabilities:** permission minimal. `opener` di-scope ke path yang perlu dan command custom didaftarkan eksplisit.
 - **Sebelum commit:** cek `git diff --staged` untuk memastikan nggak ada secret yang ikut.

@@ -1,4 +1,4 @@
-// Parser iCal LMS Moodle (port reminder.py). Logika murni, tanpa I/O.
+// Parser iCal LMS Moodle. Logika murni, tanpa I/O.
 import ICAL from "ical.js";
 import type { LmsItem } from "./lmsSync";
 
@@ -10,7 +10,7 @@ export function stripDue(summary: string): string {
 }
 
 /**
- * Port to_utc dari reminder.py:
+ * Waktu iCal ke ISO UTC:
  * - event seharian (DATE) dianggap tengah malam WIB,
  * - datetime tanpa zona (floating) dianggap UTC,
  * - sisanya dikonversi apa adanya.

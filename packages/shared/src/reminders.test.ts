@@ -86,7 +86,7 @@ describe("shouldWarnStale", () => {
 });
 
 describe("pesan", () => {
-  it("reminder setara lms-reminder", () => {
+  it("format reminder", () => {
     const [r] = dueReminders([{ uid: "a", title: "Quiz <1>", course: null, dueAt: "2026-11-10T16:59:00.000Z" }], new Set(), NOW);
     expect(formatReminder(r!)).toBe(
       "⏳ <b>Deadline in less than 1 day</b>\n\n<b>Quiz &lt;1&gt;</b>\n📚 No course\n⏰ Tue, 10 Nov 2026 23:59 WIB",
@@ -130,7 +130,7 @@ describe("deadlineChanges", () => {
     expect(pruneNotified({ a: at(-169 * H), b: at(-167 * H), c: at(H) }, NOW)).toEqual({ b: at(-167 * H), c: at(H) });
   });
 
-  it("pesan setara lms-reminder", () => {
+  it("format pesan", () => {
     const x = { uid: "x", title: "Essay", course: "BD", dueAt: "2026-11-12T16:59:00.000Z" };
     expect(formatChange({ kind: "new", deadline: x })).toBe(
       "🆕 <b>New assignment</b>\n\n<b>Essay</b>\n📚 BD\n⏰ Thu, 12 Nov 2026 23:59 WIB",

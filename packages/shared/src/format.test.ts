@@ -45,7 +45,7 @@ describe("format dasar", () => {
     expect(formatWib("2026-11-12T16:59:00.000Z")).toBe("Thu, 12 Nov 2026 23:59 WIB");
   });
 
-  it("deadline setara lms-reminder", () => {
+  it("deadline: judul, matkul, waktu WIB", () => {
     expect(formatDeadline({ uid: "u", title: "Kuis <1>", course: null, dueAt: "2026-11-12T16:59:00.000Z" })).toBe(
       "<b>Kuis &lt;1&gt;</b>\n📚 No course\n⏰ Thu, 12 Nov 2026 23:59 WIB",
     );

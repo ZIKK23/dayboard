@@ -1,5 +1,5 @@
 // Format pesan Telegram (parse_mode HTML). Murni: `now` selalu dari parameter. Waktu tampil dalam WIB.
-// Format item deadline setara lms-reminder: judul tebal, 📚 matkul, ⏰ waktu WIB.
+// Format item deadline: judul tebal, 📚 matkul, ⏰ waktu WIB.
 import { daysUntil, urgencyLabel, wibDayNumber } from "./deadlines";
 import type { SnapshotDeadline, SnapshotEvent, SnapshotPush, SnapshotTask } from "./types";
 
@@ -51,7 +51,7 @@ export function formatClock(iso: string): string {
   return `${p.hour}:${p.minute}`;
 }
 
-/** Blok satu deadline, sama dengan `fmt()` di lms-reminder. */
+/** Blok satu deadline. */
 export function formatDeadline(d: SnapshotDeadline): string {
   return `<b>${escapeHtml(d.title)}</b>\n📚 ${escapeHtml(d.course ?? "No course")}\n⏰ ${formatWib(d.dueAt)}`;
 }

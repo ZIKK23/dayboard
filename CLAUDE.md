@@ -68,7 +68,7 @@ Lihat PROJECT_PLAN.md section 10. Ringkasnya:
 - Desktop: simpan via command `secret_set`, cek via `secret_status` (Windows Credential Manager). Nilai secret cuma dibaca di Rust, jangan pernah bikin command yang mengembalikan nilainya ke JS. UI cuma menampilkan status "tersimpan" / "belum".
 - Bot: `wrangler secret put <NAMA>`. Dev lokal pakai `apps/bot/.dev.vars` (gitignored).
 - Log dan pesan error cuma berisi tipe error + status code. **Jangan sertakan URL atau body response.**
-- Fixture test pakai data sintetis atau yang sudah diredaksi. Jangan copy `calendar.ics` asli dari `lms-reminder`.
+- Fixture test pakai data sintetis atau yang sudah diredaksi. Jangan pakai export kalender asli.
 - Tauri capabilities: permission minimal. `opener` di-scope ke path yang dibutuhkan.
 - Sebelum commit: cek `git diff --staged` untuk memastikan nggak ada secret yang ikut.
 
@@ -84,4 +84,3 @@ Lihat PROJECT_PLAN.md section 10. Ringkasnya:
 
 ## Konteks lain
 - LMS: Moodle 4.5 Telkom University, login lewat Office365. iCal **tidak punya URL/cmid**. `CATEGORIES` berisi kode kelas (butuh alias di tabel `courses`), dan `SUMMARY` diakhiri `" is due"`.
-- Repo lama `lms-reminder` (`D:\Portofolio Project\Reminder LMS`) masih jalan sampai Phase 2 setara. Logikanya di-port ke `packages/shared` (lihat PROJECT_PLAN.md section 0.4). Jangan ubah repo itu dari sini.
