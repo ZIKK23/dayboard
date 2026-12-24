@@ -27,7 +27,7 @@ All screenshots use sample data.
 flowchart TB
   LMS[Moodle LMS] --> Rust
   GCal[Google Calendar] --> Rust
-  subgraph Laptop
+  subgraph Laptop["&emsp;&emsp;&emsp;&emsp;&emsp;Laptop"]
     Rust[Rust: requests, tokens, alarm] --> React[React interface]
     React --> SQLite[(SQLite)]
   end
