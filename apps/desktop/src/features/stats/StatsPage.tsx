@@ -47,7 +47,7 @@ function FocusBars({ buckets, goalMinutes }: { buckets: Bucket[]; goalMinutes: n
                 {b.minutes}
               </span>
             )}
-            <div className="relative flex w-full flex-1 items-end">
+            <div className="relative flex w-full flex-1 items-end justify-center">
               {goalMinutes !== null && (
                 <div aria-hidden className="absolute inset-x-0 border-t border-dashed border-amber-500/60" style={{ bottom: `${(goalMinutes / max) * 100}%` }} />
               )}
@@ -55,12 +55,12 @@ function FocusBars({ buckets, goalMinutes }: { buckets: Bucket[]; goalMinutes: n
                 <div
                   style={{ height: `${h}%`, "--i": i } as CSSProperties}
                   className={cn(
-                    "grow-up relative w-full rounded-full",
+                    "grow-up relative w-full max-w-11 rounded-xl",
                     b.isCurrent ? "bg-gradient-to-t from-amber-400 to-sun" : "bg-gradient-to-t from-sky-700 to-sky-400",
                   )}
                 />
               ) : (
-                <div className="h-1.5 w-full rounded-full bg-slate-300/70" />
+                <div className="h-1.5 w-full max-w-11 rounded-full bg-slate-300/70" />
               )}
             </div>
             <span
