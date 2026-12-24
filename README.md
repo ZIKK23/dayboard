@@ -24,7 +24,7 @@ All screenshots use sample data.
 ## How it works
 
 ```mermaid
-flowchart LR
+flowchart TB
   LMS[Moodle LMS] --> Rust
   GCal[Google Calendar] --> Rust
   subgraph Laptop
