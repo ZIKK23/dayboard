@@ -27,7 +27,8 @@ All screenshots use sample data.
 flowchart TB
   LMS[Moodle LMS] --> Rust
   GCal[Google Calendar] --> Rust
-  subgraph Laptop["&emsp;&emsp;&emsp;&emsp;&emsp;Laptop"]
+  %% Blank characters move the label off the arrows. GitHub trims normal spaces.
+  subgraph Laptop["⠀⠀⠀⠀⠀Laptop"]
     Rust[Rust: requests, tokens, alarm] --> React[React interface]
     React --> SQLite[(SQLite)]
   end
